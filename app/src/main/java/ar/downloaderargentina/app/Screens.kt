@@ -55,6 +55,7 @@ sealed class Screen {
     object Splash : Screen()
     object Home : Screen()
     data class Soon(val title: String) : Screen()
+    data class Browser(val url: String) : Screen()
 }
 
 @Composable
@@ -63,7 +64,17 @@ fun DownloaderApp(isTv: Boolean) {
     Box(Modifier.fillMaxSize().background(Navy)) {
         when (val s = screen) {
             is Screen.Splash -> SplashScreen { screen = Screen.Home }
-            is Screen.Home -> HomeScreen(isTv) { screen = Screen.Soon(it) }
+            is Screen.Home -> HomeScreen(
+                isTv,
+                onOpen = { name ->
+                    screen = if (name == "Navegador") Screen.Browser(DEFAULT_URL) else Screen.Soon(name)
+                },
+                onGo = { raw ->
+                    val url = resolveInput(raw)
+                    screen = if (url == null) Screen.Soon("Códigos numéricos") else Screen.Browser(url)
+                }
+            )
+            is Screen.Browser -> BrowserScreen(s.url, isTv) { screen = Screen.Home }
             is Screen.Soon -> {
                 BackHandler { screen = Screen.Home }
                 SoonScreen(s.title) { screen = Screen.Home }
@@ -179,7 +190,7 @@ fun AdBox(label: String, k: Float, modifier: Modifier) {
 }
 
 @Composable
-fun HomeScreen(isTv: Boolean, onOpen: (String) -> Unit) {
+fun HomeScreen(isTv: Boolean, onOpen: (String) -> Unit, onGo: (String) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val k = if (isTv) maxWidth.value / 1280f else minOf(maxWidth.value / 390f, 1.6f)
         var text by remember { mutableStateOf("") }
@@ -187,7 +198,7 @@ fun HomeScreen(isTv: Boolean, onOpen: (String) -> Unit) {
         LaunchedEffect(Unit) {
             if (isTv) runCatching { focus.requestFocus() }
         }
-        val go = { onOpen(if (text.isBlank()) "Navegador" else "Abrir: " + text.trim()) }
+        val go = { onGo(text.trim()) }
 
         if (isTv) {
             Column(
