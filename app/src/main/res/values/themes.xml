@@ -1,0 +1,8 @@
+<resources>
+    <color name="navy">#0A2540</color>
+    <style name="Theme.DownloaderArgentina" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/navy</item>
+        <item name="android:statusBarColor">@color/navy</item>
+        <item name="android:navigationBarColor">@color/navy</item>
+    </style>
+</resources>

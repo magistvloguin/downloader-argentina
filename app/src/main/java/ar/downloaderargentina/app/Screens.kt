@@ -1,0 +1,252 @@
+package ar.downloaderargentina.app
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+
+sealed class Screen {
+    object Splash : Screen()
+    object Home : Screen()
+    data class Soon(val title: String) : Screen()
+}
+
+@Composable
+fun DownloaderApp(isTv: Boolean) {
+    var screen by remember { mutableStateOf<Screen>(Screen.Splash) }
+    Box(Modifier.fillMaxSize().background(Navy)) {
+        when (val s = screen) {
+            is Screen.Splash -> SplashScreen { screen = Screen.Home }
+            is Screen.Home -> HomeScreen(isTv) { screen = Screen.Soon(it) }
+            is Screen.Soon -> {
+                BackHandler { screen = Screen.Home }
+                SoonScreen(s.title) { screen = Screen.Home }
+            }
+        }
+    }
+}
+
+@Composable
+fun BrandText(fontSize: TextUnit) {
+    Text(
+        buildAnnotatedString {
+            append("DOWNLOADER ")
+            withStyle(SpanStyle(color = Celeste)) { append("ARGENTINA") }
+        },
+        color = Color.White,
+        fontSize = fontSize,
+        fontWeight = FontWeight.ExtraBold
+    )
+}
+
+@Composable
+fun SplashScreen(onDone: () -> Unit) {
+    LaunchedEffect(Unit) {
+        delay(1500)
+        onDone()
+    }
+    Column(
+        Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        SunLogo(160.dp)
+        Spacer(Modifier.height(20.dp))
+        BrandText(32.sp)
+        Spacer(Modifier.height(12.dp))
+        Text("Cargando…", color = Muted, fontSize = 18.sp)
+    }
+}
+
+@Composable
+fun FocusButton(label: String, onClick: () -> Unit, modifier: Modifier, size: TextUnit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(16.dp)
+    Button(
+        onClick = onClick,
+        modifier = modifier
+            .onFocusChanged { focused = it.isFocused }
+            .border(if (focused) 4.dp else 0.dp, if (focused) Color.White else Color.Transparent, shape),
+        shape = shape,
+        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)
+    ) {
+        Text(label, fontSize = size, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
+fun UrlField(value: String, onChange: (String) -> Unit, onGo: () -> Unit, modifier: Modifier, size: TextUnit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = modifier,
+        singleLine = true,
+        textStyle = TextStyle(fontSize = size),
+        placeholder = { Text("Escribí una dirección o un código", fontSize = size) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+        keyboardActions = KeyboardActions(onGo = { onGo() }),
+        shape = RoundedCornerShape(16.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = Color.White,
+            unfocusedTextColor = Color.White,
+            cursorColor = Gold,
+            focusedBorderColor = Gold,
+            unfocusedBorderColor = LineC,
+            focusedContainerColor = FieldBg,
+            unfocusedContainerColor = FieldBg,
+            focusedPlaceholderColor = Muted,
+            unfocusedPlaceholderColor = Muted
+        )
+    )
+}
+
+@Composable
+fun Tile(label: String, kind: Int, k: Float, modifier: Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        modifier = modifier
+            .onFocusChanged { focused = it.isFocused }
+            .clip(shape)
+            .background(if (focused) PanelHi else Panel)
+            .border(if (focused) 4.dp else 0.dp, if (focused) Gold else Color.Transparent, shape)
+            .clickable(onClick = onClick),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Glyph(kind, (52f * k).dp)
+        Spacer(Modifier.height((10f * k).dp))
+        Text(label, color = Color.White, fontSize = (26f * k).sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
+fun AdBox(label: String, k: Float, modifier: Modifier) {
+    Column(
+        modifier.border(2.dp, LineC, RoundedCornerShape(18.dp)),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("Espacio publicitario", color = Muted, fontSize = (22f * k).sp, fontWeight = FontWeight.ExtraBold)
+        Text(label, color = Muted, fontSize = (16f * k).sp)
+    }
+}
+
+@Composable
+fun HomeScreen(isTv: Boolean, onOpen: (String) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val k = if (isTv) maxWidth.value / 1280f else minOf(maxWidth.value / 390f, 1.6f)
+        var text by remember { mutableStateOf("") }
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            if (isTv) runCatching { focus.requestFocus() }
+        }
+        val go = { onOpen(if (text.isBlank()) "Navegador" else "Abrir: " + text.trim()) }
+
+        if (isTv) {
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = (64f * k).dp, vertical = (28f * k).dp),
+                verticalArrangement = Arrangement.spacedBy((28f * k).dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((14f * k).dp)) {
+                    SunLogo((52f * k).dp)
+                    BrandText((26f * k).sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy((20f * k).dp), verticalAlignment = Alignment.CenterVertically) {
+                    UrlField(text, { text = it }, go, Modifier.weight(1f).height((84f * k).dp).focusRequester(focus), (26f * k).sp)
+                    FocusButton("IR", go, Modifier.width((180f * k).dp).height((84f * k).dp), (32f * k).sp)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((24f * k).dp)) {
+                    Tile("Navegador", 0, k, Modifier.weight(1f).height((190f * k).dp)) { onOpen("Navegador") }
+                    Tile("Descargas", 1, k, Modifier.weight(1f).height((190f * k).dp)) { onOpen("Descargas") }
+                    Tile("Archivos", 2, k, Modifier.weight(1f).height((190f * k).dp)) { onOpen("Archivos") }
+                }
+                AdBox("ADS TV BANNER", k, Modifier.fillMaxWidth().height((110f * k).dp))
+            }
+        } else {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = (16f * k).dp, vertical = (28f * k).dp),
+                verticalArrangement = Arrangement.spacedBy((18f * k).dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((12f * k).dp)) {
+                    SunLogo((40f * k).dp)
+                    BrandText((18f * k).sp)
+                }
+                UrlField(text, { text = it }, go, Modifier.fillMaxWidth().height((58f * k).dp), (18f * k).sp)
+                FocusButton("IR", go, Modifier.fillMaxWidth().height((56f * k).dp), (20f * k).sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((14f * k).dp)) {
+                    Tile("Navegador", 0, k * 0.7f, Modifier.weight(1f).height((128f * k).dp)) { onOpen("Navegador") }
+                    Tile("Descargas", 1, k * 0.7f, Modifier.weight(1f).height((128f * k).dp)) { onOpen("Descargas") }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((14f * k).dp)) {
+                    Tile("Archivos", 2, k * 0.7f, Modifier.weight(1f).height((128f * k).dp)) { onOpen("Archivos") }
+                    Tile("Favoritos", 3, k * 0.7f, Modifier.weight(1f).height((128f * k).dp)) { onOpen("Favoritos") }
+                }
+                AdBox("ADS MOBILE BANNER", k * 0.8f, Modifier.fillMaxWidth().height((100f * k).dp))
+            }
+        }
+    }
+}
+
+@Composable
+fun SoonScreen(title: String, onBack: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(16.dp))
+        Text("Esta sección se construye en una próxima etapa.", color = Muted, fontSize = 18.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(24.dp))
+        FocusButton("Volver", onBack, Modifier.height(56.dp).focusRequester(focus), 20.sp)
+    }
+}
