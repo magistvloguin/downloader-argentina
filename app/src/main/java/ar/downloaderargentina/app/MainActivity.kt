@@ -15,6 +15,7 @@ class MainActivity : ComponentActivity() {
         val isTv = uiMode.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
             pm.hasSystemFeature("android.software.leanback") ||
             !pm.hasSystemFeature("android.hardware.touchscreen")
-        setContent { DownloaderApp(isTv) }
+        val store = Store(applicationContext)
+        setContent { DownloaderApp(isTv, store) }
     }
 }

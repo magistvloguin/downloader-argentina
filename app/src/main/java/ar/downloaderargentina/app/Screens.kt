@@ -56,10 +56,13 @@ sealed class Screen {
     object Home : Screen()
     data class Soon(val title: String) : Screen()
     data class Browser(val url: String) : Screen()
+    object Favorites : Screen()
+    object History : Screen()
+    data class EditFav(val entry: Entry) : Screen()
 }
 
 @Composable
-fun DownloaderApp(isTv: Boolean) {
+fun DownloaderApp(isTv: Boolean, store: Store) {
     var screen by remember { mutableStateOf<Screen>(Screen.Splash) }
     Box(Modifier.fillMaxSize().background(Navy)) {
         when (val s = screen) {
@@ -67,14 +70,60 @@ fun DownloaderApp(isTv: Boolean) {
             is Screen.Home -> HomeScreen(
                 isTv,
                 onOpen = { name ->
-                    screen = if (name == "Navegador") Screen.Browser(DEFAULT_URL) else Screen.Soon(name)
+                    screen = when (name) {
+                        "Navegador" -> Screen.Browser(DEFAULT_URL)
+                        "Favoritos" -> Screen.Favorites
+                        else -> Screen.Soon(name)
+                    }
                 },
                 onGo = { raw ->
                     val url = resolveInput(raw)
                     screen = if (url == null) Screen.Soon("Códigos numéricos") else Screen.Browser(url)
                 }
             )
-            is Screen.Browser -> BrowserScreen(s.url, isTv) { screen = Screen.Home }
+            is Screen.Browser -> BrowserScreen(
+                s.url, isTv, store,
+                onExit = { screen = Screen.Home },
+                onFavorites = { screen = Screen.Favorites },
+                onHistory = { screen = Screen.History }
+            )
+            is Screen.Favorites -> {
+                BackHandler { screen = Screen.Home }
+                ListScreen(
+                    "Favoritos", store.favorites, isTv,
+                    "Todavía no guardaste favoritos. Abrí una página en el navegador y tocá Guardar.",
+                    onBack = { screen = Screen.Home },
+                    onOpen = { screen = Screen.Browser(it.url) },
+                    onEdit = { screen = Screen.EditFav(it) },
+                    onDelete = { store.removeFavorite(it) },
+                    extraLabel = null,
+                    onExtra = {}
+                )
+            }
+            is Screen.History -> {
+                BackHandler { screen = Screen.Home }
+                ListScreen(
+                    "Historial", store.history, isTv,
+                    "El historial está vacío.",
+                    onBack = { screen = Screen.Home },
+                    onOpen = { screen = Screen.Browser(it.url) },
+                    onEdit = null,
+                    onDelete = null,
+                    extraLabel = "Borrar historial",
+                    onExtra = { store.clearHistory() }
+                )
+            }
+            is Screen.EditFav -> {
+                BackHandler { screen = Screen.Favorites }
+                EditFavoriteScreen(
+                    s.entry,
+                    onSave = { t, u ->
+                        store.updateFavorite(s.entry, t, u)
+                        screen = Screen.Favorites
+                    },
+                    onCancel = { screen = Screen.Favorites }
+                )
+            }
             is Screen.Soon -> {
                 BackHandler { screen = Screen.Home }
                 SoonScreen(s.title) { screen = Screen.Home }
@@ -217,6 +266,7 @@ fun HomeScreen(isTv: Boolean, onOpen: (String) -> Unit, onGo: (String) -> Unit) 
                     Tile("Navegador", 0, k, Modifier.weight(1f).height((190f * k).dp)) { onOpen("Navegador") }
                     Tile("Descargas", 1, k, Modifier.weight(1f).height((190f * k).dp)) { onOpen("Descargas") }
                     Tile("Archivos", 2, k, Modifier.weight(1f).height((190f * k).dp)) { onOpen("Archivos") }
+                    Tile("Favoritos", 3, k, Modifier.weight(1f).height((190f * k).dp)) { onOpen("Favoritos") }
                 }
                 AdBox("ADS TV BANNER", k, Modifier.fillMaxWidth().height((110f * k).dp))
             }
