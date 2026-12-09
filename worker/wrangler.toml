@@ -1,0 +1,14 @@
+name = "downloader-argentina"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "downloader-argentina-db"
+database_id = "097bba40-24e2-4798-a153-d26c2cba4613"
+
+[vars]
+# Cuántos enlaces nuevos puede crear una misma persona por hora
+LIMIT_PER_HOUR = "10"
+# Máximo de enlaces nuevos de usuarios por día en todo el servicio (protege el límite gratuito)
+LIMIT_GLOBAL_DAY = "3000"
