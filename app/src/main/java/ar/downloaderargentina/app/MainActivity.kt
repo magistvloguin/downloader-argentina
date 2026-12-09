@@ -16,6 +16,7 @@ class MainActivity : ComponentActivity() {
             pm.hasSystemFeature("android.software.leanback") ||
             !pm.hasSystemFeature("android.hardware.touchscreen")
         val store = Store(applicationContext)
-        setContent { DownloaderApp(isTv, store) }
+        val downloads = Downloads.get(applicationContext)
+        setContent { DownloaderApp(isTv, store, downloads) }
     }
 }

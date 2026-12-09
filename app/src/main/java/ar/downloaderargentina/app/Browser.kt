@@ -3,6 +3,8 @@ package ar.downloaderargentina.app
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.Bitmap
+import android.webkit.CookieManager
+import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
@@ -74,15 +77,25 @@ fun ToolButton(label: String, enabled: Boolean, modifier: Modifier, size: TextUn
 
 data class Tool(val label: String, val enabled: Boolean, val action: () -> Unit)
 
+data class PendingDownload(
+    val url: String,
+    val userAgent: String,
+    val contentDisposition: String?,
+    val mime: String?,
+    val length: Long
+)
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun BrowserScreen(
     startUrl: String,
     isTv: Boolean,
     store: Store,
+    downloads: Downloads,
     onExit: () -> Unit,
     onFavorites: () -> Unit,
-    onHistory: () -> Unit
+    onHistory: () -> Unit,
+    onDownloads: () -> Unit
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -93,6 +106,8 @@ fun BrowserScreen(
     var loading by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0) }
     var fullscreen by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<PendingDownload?>(null) }
+    var notice by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
 
     val web = remember {
@@ -141,6 +156,9 @@ fun BrowserScreen(
                     val u = url ?: return false
                     return !(u.startsWith("http://") || u.startsWith("https://"))
                 }
+            }
+            setDownloadListener { url, userAgent, contentDisposition, mimeType, contentLength ->
+                pending = PendingDownload(url ?: "", userAgent ?: "", contentDisposition, mimeType, contentLength)
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
@@ -205,10 +223,46 @@ fun BrowserScreen(
         },
         Tool("Favoritos", true) { onFavorites() },
         Tool("Historial", true) { onHistory() },
+        Tool("Descargas", true) { onDownloads() },
         Tool("Zoom -", true) { web.zoomOut() },
         Tool("Zoom +", true) { web.zoomIn() },
         Tool("Completa", true) { fullscreen = true }
     )
+
+    val p = pending
+    if (p != null) {
+        val name = URLUtil.guessFileName(p.url, p.contentDisposition, p.mime)
+        val risk = riskOf(name)
+        val host = runCatching { android.net.Uri.parse(p.url).host }.getOrNull() ?: ""
+        val okScheme = p.url.startsWith("http://") || p.url.startsWith("https://")
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            containerColor = Panel,
+            titleContentColor = Color.White,
+            textContentColor = Muted,
+            title = { Text("¿Descargar este archivo?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(name, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                    Text("Tamaño: " + (if (p.length > 0) fmtBytes(p.length) else "desconocido"))
+                    if (host.isNotBlank()) Text("Desde: $host")
+                    if (!okScheme) Text("Este tipo de descarga no es compatible.", color = Gold)
+                    if (p.url.startsWith("http://")) Text("Conexión no segura (http).", color = Gold)
+                    if (risk != null) Text(risk, color = Gold)
+                }
+            },
+            confirmButton = {
+                if (okScheme) {
+                    FocusButton("Descargar", {
+                        downloads.start(p.url, p.userAgent, CookieManager.getInstance().getCookie(p.url) ?: "", name, p.length)
+                        pending = null
+                        notice = "Descarga iniciada. Mirala en Descargas."
+                    }, Modifier.height(52.dp), 18.sp)
+                }
+            },
+            dismissButton = { ToolButton("Cancelar", true, Modifier.height(52.dp), 18.sp) { pending = null } }
+        )
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val k = if (isTv) maxWidth.value / 1280f else minOf(maxWidth.value / 390f, 1.6f)
@@ -230,12 +284,15 @@ fun BrowserScreen(
                             UrlField(address, { address = it }, irA, Modifier.weight(1f).height((56f * k).dp).focusRequester(focus), ts)
                             FocusButton("IR", irA, Modifier.width((90f * k).dp).height((56f * k).dp), ts)
                         }
-                        tools.chunked(if (isTv) 6 else 3).forEach { fila ->
+                        tools.chunked(if (isTv) 7 else 4).forEach { fila ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((8f * k).dp)) {
                                 fila.forEach { t ->
                                     ToolButton(t.label, t.enabled, Modifier.weight(1f).height((46f * k).dp), ts, t.action)
                                 }
                             }
+                        }
+                        if (notice.isNotBlank()) {
+                            Text(notice, color = Gold, fontSize = ((if (isTv) 18f else 13f) * k).sp)
                         }
                         if (address.startsWith("http://")) {
                             Text("Conexión no segura (http)", color = Gold, fontSize = ((if (isTv) 16f else 12f) * k).sp)

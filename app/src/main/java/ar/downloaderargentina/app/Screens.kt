@@ -58,11 +58,13 @@ sealed class Screen {
     data class Browser(val url: String) : Screen()
     object Favorites : Screen()
     object History : Screen()
+    object Downloads : Screen()
+    object Files : Screen()
     data class EditFav(val entry: Entry) : Screen()
 }
 
 @Composable
-fun DownloaderApp(isTv: Boolean, store: Store) {
+fun DownloaderApp(isTv: Boolean, store: Store, downloads: ar.downloaderargentina.app.Downloads) {
     var screen by remember { mutableStateOf<Screen>(Screen.Splash) }
     Box(Modifier.fillMaxSize().background(Navy)) {
         when (val s = screen) {
@@ -73,6 +75,8 @@ fun DownloaderApp(isTv: Boolean, store: Store) {
                     screen = when (name) {
                         "Navegador" -> Screen.Browser(DEFAULT_URL)
                         "Favoritos" -> Screen.Favorites
+                        "Descargas" -> Screen.Downloads
+                        "Archivos" -> Screen.Files
                         else -> Screen.Soon(name)
                     }
                 },
@@ -82,11 +86,20 @@ fun DownloaderApp(isTv: Boolean, store: Store) {
                 }
             )
             is Screen.Browser -> BrowserScreen(
-                s.url, isTv, store,
+                s.url, isTv, store, downloads,
                 onExit = { screen = Screen.Home },
                 onFavorites = { screen = Screen.Favorites },
-                onHistory = { screen = Screen.History }
+                onHistory = { screen = Screen.History },
+                onDownloads = { screen = Screen.Downloads }
             )
+            is Screen.Downloads -> {
+                BackHandler { screen = Screen.Home }
+                DownloadsScreen(isTv, downloads) { screen = Screen.Home }
+            }
+            is Screen.Files -> {
+                BackHandler { screen = Screen.Home }
+                FilesScreen(isTv, downloads) { screen = Screen.Home }
+            }
             is Screen.Favorites -> {
                 BackHandler { screen = Screen.Home }
                 ListScreen(
