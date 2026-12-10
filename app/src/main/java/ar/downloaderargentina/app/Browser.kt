@@ -89,6 +89,7 @@ data class PendingDownload(
 @Composable
 fun BrowserScreen(
     startUrl: String,
+    expectedSha: String,
     isTv: Boolean,
     store: Store,
     downloads: Downloads,
@@ -108,6 +109,7 @@ fun BrowserScreen(
     var fullscreen by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<PendingDownload?>(null) }
     var notice by remember { mutableStateOf("") }
+    var shaUsed by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
 
     val web = remember {
@@ -254,7 +256,9 @@ fun BrowserScreen(
             confirmButton = {
                 if (okScheme) {
                     FocusButton("Descargar", {
-                        downloads.start(p.url, p.userAgent, CookieManager.getInstance().getCookie(p.url) ?: "", name, p.length)
+                        val exp = if (shaUsed) "" else expectedSha
+                        shaUsed = true
+                        downloads.start(p.url, p.userAgent, CookieManager.getInstance().getCookie(p.url) ?: "", name, p.length, exp)
                         pending = null
                         notice = "Descarga iniciada. Mirala en Descargas."
                     }, Modifier.height(52.dp), 18.sp)

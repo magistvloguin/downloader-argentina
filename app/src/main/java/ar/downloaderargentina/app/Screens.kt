@@ -55,7 +55,8 @@ sealed class Screen {
     object Splash : Screen()
     object Home : Screen()
     data class Soon(val title: String) : Screen()
-    data class Browser(val url: String) : Screen()
+    data class Browser(val url: String, val sha: String = "") : Screen()
+    data class Resolving(val code: String) : Screen()
     object Favorites : Screen()
     object History : Screen()
     object Downloads : Screen()
@@ -82,16 +83,24 @@ fun DownloaderApp(isTv: Boolean, store: Store, downloads: ar.downloaderargentina
                 },
                 onGo = { raw ->
                     val url = resolveInput(raw)
-                    screen = if (url == null) Screen.Soon("Códigos numéricos") else Screen.Browser(url)
+                    screen = if (url == null) Screen.Resolving(raw) else Screen.Browser(url)
                 }
             )
             is Screen.Browser -> BrowserScreen(
-                s.url, isTv, store, downloads,
+                s.url, s.sha, isTv, store, downloads,
                 onExit = { screen = Screen.Home },
                 onFavorites = { screen = Screen.Favorites },
                 onHistory = { screen = Screen.History },
                 onDownloads = { screen = Screen.Downloads }
             )
+            is Screen.Resolving -> {
+                BackHandler { screen = Screen.Home }
+                ResolveScreen(
+                    s.code,
+                    onFound = { r -> screen = Screen.Browser(r.url, r.sha256) },
+                    onBack = { screen = Screen.Home }
+                )
+            }
             is Screen.Downloads -> {
                 BackHandler { screen = Screen.Home }
                 DownloadsScreen(isTv, downloads) { screen = Screen.Home }

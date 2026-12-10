@@ -36,7 +36,9 @@ data class DItem(
     val error: String,
     val sha256: String,
     val time: Long,
-    val speed: Long = 0L
+    val speed: Long = 0L,
+    val expected: String = "",
+    val verified: Int = 0
 )
 
 fun sha256Of(file: File): String {
@@ -99,7 +101,9 @@ class Downloads private constructor(context: Context) {
                     state = if (st == DState.RUNNING) DState.PAUSED else st,
                     error = o.optString("e"),
                     sha256 = o.optString("h"),
-                    time = o.optLong("m")
+                    time = o.optLong("m"),
+                    expected = o.optString("x"),
+                    verified = o.optInt("v")
                 )
             }
         } catch (e: Exception) {
@@ -113,7 +117,7 @@ class Downloads private constructor(context: Context) {
             arr.put(
                 JSONObject().put("i", it.id).put("n", it.name).put("u", it.url).put("a", it.userAgent)
                     .put("t", it.total).put("d", it.done).put("s", it.state.name).put("e", it.error)
-                    .put("h", it.sha256).put("m", it.time)
+                    .put("h", it.sha256).put("m", it.time).put("x", it.expected).put("v", it.verified)
             )
         }
         prefs.edit().putString("dl", arr.toString()).apply()
@@ -139,10 +143,10 @@ class Downloads private constructor(context: Context) {
         return candidate
     }
 
-    fun start(url: String, userAgent: String, cookie: String, suggestedName: String, total: Long) {
+    fun start(url: String, userAgent: String, cookie: String, suggestedName: String, total: Long, expected: String = "") {
         val name = uniqueName(suggestedName)
         val id = System.currentTimeMillis().toString() + "-" + (0..999).random()
-        val item = DItem(id, name, url, userAgent, cookie, total, 0L, DState.RUNNING, "", "", System.currentTimeMillis())
+        val item = DItem(id, name, url, userAgent, cookie, total, 0L, DState.RUNNING, "", "", System.currentTimeMillis(), expected = expected)
         synchronized(this) {
             items = listOf(item) + items
             save()
@@ -305,8 +309,9 @@ class Downloads private constructor(context: Context) {
         val finalFile = File(dir, item.name)
         if (!part.renameTo(finalFile)) throw IOException("No se pudo guardar el archivo.")
         val hash = sha256Of(finalFile)
+        val verdict = if (item.expected.isBlank()) 0 else if (hash.equals(item.expected.trim(), ignoreCase = true)) 1 else 2
         update(id) {
-            it.copy(state = DState.DONE, done = finalFile.length(), total = finalFile.length(), sha256 = hash, speed = 0L)
+            it.copy(state = DState.DONE, done = finalFile.length(), total = finalFile.length(), sha256 = hash, speed = 0L, verified = verdict)
         }
     }
 }

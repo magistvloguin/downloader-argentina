@@ -71,8 +71,10 @@ fun DownloadCard(
             acciones.add("Cancelar" to { downloads.cancel(d.id) })
         }
         DState.DONE -> {
-            acciones.add("Abrir" to { onMsg(openFile(context, file) ?: "") })
-            if (isApk(d.name)) acciones.add("Instalar" to { onMsg(installApk(context, file) ?: "") })
+            if (d.verified != 2) {
+                acciones.add("Abrir" to { onMsg(openFile(context, file) ?: "") })
+                if (isApk(d.name)) acciones.add("Instalar" to { onMsg(installApk(context, file) ?: "") })
+            }
             acciones.add("Verificar" to { onVerify(d) })
             acciones.add("Quitar" to { downloads.forget(d.id) })
         }
@@ -90,6 +92,17 @@ fun DownloadCard(
         Text(detail, color = if (d.state == DState.ERROR) Gold else Muted, fontSize = ts)
         if (d.state == DState.DONE && d.sha256.isNotBlank()) {
             Text("SHA-256: " + d.sha256.take(16) + "…", color = Muted, fontSize = ((if (isTv) 14f else 11f) * k).sp)
+        }
+        if (d.state == DState.DONE && d.verified == 1) {
+            Text("Verificado: coincide con el SHA-256 del enlace.", color = Celeste, fontSize = ts)
+        }
+        if (d.state == DState.DONE && d.verified == 2) {
+            Text(
+                "ATENCIÓN: NO coincide con el SHA-256 esperado. El archivo puede estar dañado o alterado. No lo instales.",
+                color = Gold,
+                fontSize = ts,
+                fontWeight = FontWeight.ExtraBold
+            )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((8f * k).dp)) {
             acciones.forEach { a ->

@@ -4,6 +4,9 @@ import android.net.Uri
 
 const val DEFAULT_URL = "https://duckduckgo.com"
 
+// Servidor de códigos (Cloudflare Worker).
+const val API_BASE = "https://downloader-argentina.magistvloguin.workers.dev"
+
 fun searchUrl(query: String): String = "https://duckduckgo.com/?q=" + Uri.encode(query)
 
 // Devuelve la dirección web a abrir, o null si lo escrito es un código numérico.
