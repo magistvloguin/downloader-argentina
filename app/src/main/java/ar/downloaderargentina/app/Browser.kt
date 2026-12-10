@@ -96,7 +96,8 @@ fun BrowserScreen(
     onExit: () -> Unit,
     onFavorites: () -> Unit,
     onHistory: () -> Unit,
-    onDownloads: () -> Unit
+    onDownloads: () -> Unit,
+    onDirect: (String) -> Unit
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -210,7 +211,8 @@ fun BrowserScreen(
     }
 
     val irA = {
-        web.loadUrl(resolveInput(address) ?: searchUrl(address.trim()))
+        val destino = resolveInput(address) ?: searchUrl(address.trim())
+        if (isDirectFile(destino)) onDirect(destino) else web.loadUrl(destino)
         focusManager.clearFocus()
         web.requestFocus()
         Unit

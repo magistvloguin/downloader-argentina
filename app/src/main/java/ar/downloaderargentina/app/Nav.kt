@@ -4,6 +4,9 @@ import android.net.Uri
 
 const val DEFAULT_URL = "https://duckduckgo.com"
 
+const val BROWSER_UA =
+    "Mozilla/5.0 (Linux; Android 11; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+
 // Servidor de códigos (Cloudflare Worker).
 const val API_BASE = "https://downloader-argentina.magistvloguin.workers.dev"
 

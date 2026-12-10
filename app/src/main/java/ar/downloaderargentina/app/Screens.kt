@@ -57,6 +57,7 @@ sealed class Screen {
     data class Soon(val title: String) : Screen()
     data class Browser(val url: String, val sha: String = "") : Screen()
     data class Resolving(val code: String) : Screen()
+    data class Direct(val url: String, val sha: String = "") : Screen()
     object Favorites : Screen()
     object History : Screen()
     object Downloads : Screen()
@@ -83,7 +84,9 @@ fun DownloaderApp(isTv: Boolean, store: Store, downloads: ar.downloaderargentina
                 },
                 onGo = { raw ->
                     val url = resolveInput(raw)
-                    screen = if (url == null) Screen.Resolving(raw) else Screen.Browser(url)
+                    screen = if (url == null) Screen.Resolving(raw)
+                    else if (isDirectFile(url)) Screen.Direct(url)
+                    else Screen.Browser(url)
                 }
             )
             is Screen.Browser -> BrowserScreen(
@@ -91,13 +94,25 @@ fun DownloaderApp(isTv: Boolean, store: Store, downloads: ar.downloaderargentina
                 onExit = { screen = Screen.Home },
                 onFavorites = { screen = Screen.Favorites },
                 onHistory = { screen = Screen.History },
-                onDownloads = { screen = Screen.Downloads }
+                onDownloads = { screen = Screen.Downloads },
+                onDirect = { screen = Screen.Direct(it) }
             )
+            is Screen.Direct -> {
+                BackHandler { screen = Screen.Home }
+                DirectScreen(
+                    s.url, s.sha, isTv, downloads,
+                    onBrowser = { screen = Screen.Browser(it) },
+                    onDownloads = { screen = Screen.Downloads },
+                    onHome = { screen = Screen.Home }
+                )
+            }
             is Screen.Resolving -> {
                 BackHandler { screen = Screen.Home }
                 ResolveScreen(
                     s.code,
-                    onFound = { r -> screen = Screen.Browser(r.url, r.sha256) },
+                    onFound = { r ->
+                        screen = if (isDirectFile(r.url)) Screen.Direct(r.url, r.sha256) else Screen.Browser(r.url, r.sha256)
+                    },
                     onBack = { screen = Screen.Home }
                 )
             }

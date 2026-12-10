@@ -18,6 +18,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.URLDecoder
 import java.net.UnknownHostException
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -143,7 +144,7 @@ class Downloads private constructor(context: Context) {
         return candidate
     }
 
-    fun start(url: String, userAgent: String, cookie: String, suggestedName: String, total: Long, expected: String = "") {
+    fun start(url: String, userAgent: String, cookie: String, suggestedName: String, total: Long, expected: String = ""): String {
         val name = uniqueName(suggestedName)
         val id = System.currentTimeMillis().toString() + "-" + (0..999).random()
         val item = DItem(id, name, url, userAgent, cookie, total, 0L, DState.RUNNING, "", "", System.currentTimeMillis(), expected = expected)
@@ -152,6 +153,7 @@ class Downloads private constructor(context: Context) {
             save()
         }
         launch(id)
+        return id
     }
 
     private fun launch(id: String) {
@@ -205,6 +207,18 @@ class Downloads private constructor(context: Context) {
         }
     }
 
+    // Algunos sitios indican el nombre del archivo en un encabezado, no en la dirección.
+    private fun headerFileName(cd: String?): String? {
+        if (cd == null) return null
+        Regex("filename\\*\\s*=\\s*[^']*''([^;]+)", RegexOption.IGNORE_CASE).find(cd)?.let {
+            return try { URLDecoder.decode(it.groupValues[1].trim(), "UTF-8") } catch (e: Exception) { null }
+        }
+        Regex("filename\\s*=\\s*\"?([^\";]+)\"?", RegexOption.IGNORE_CASE).find(cd)?.let {
+            return it.groupValues[1].trim()
+        }
+        return null
+    }
+
     private fun friendly(e: Exception): String = when (e) {
         is UnknownHostException -> "No hay conexión con el servidor. Revisá tu internet."
         is SocketTimeoutException -> "La conexión tardó demasiado. Probá de nuevo."
@@ -224,8 +238,8 @@ class Downloads private constructor(context: Context) {
     }
 
     private fun download(id: String) {
-        val item = items.first { it.id == id }
-        val part = File(dir, item.name + ".part")
+        var item = items.first { it.id == id }
+        var part = File(dir, item.name + ".part")
         var existing = if (part.exists()) part.length() else 0L
         val origin = URL(item.url)
         var current = origin
@@ -267,6 +281,16 @@ class Downloads private constructor(context: Context) {
         }
         val append = code == 206 && existing > 0
         if (!append) existing = 0L
+        if (existing == 0L) {
+            val hn = headerFileName(conn.getHeaderField("Content-Disposition"))
+            val generico = item.name.substringAfterLast('.', "").isEmpty() || item.name == "archivo" || item.name == "download"
+            if (hn != null && generico) {
+                val newName = uniqueName(hn)
+                update(id) { it.copy(name = newName) }
+                item = item.copy(name = newName)
+                part = File(dir, "$newName.part")
+            }
+        }
         val len = conn.contentLengthLong
         val total = if (len > 0) existing + len else if (item.total > 0 && !append) item.total else -1L
         update(id) { it.copy(total = total, done = existing) }
