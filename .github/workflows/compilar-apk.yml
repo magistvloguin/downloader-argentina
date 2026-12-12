@@ -2,7 +2,11 @@ name: Compilar APK
 
 on:
   push:
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   compilar:
@@ -30,3 +34,19 @@ jobs:
         with:
           name: downloader-argentina-apk
           path: app/build/outputs/apk/debug/*.apk
+
+      - name: Preparar los archivos de la versión
+        run: |
+          VC=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)
+          VN=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          cp app/build/outputs/apk/debug/app-debug.apk DownloaderArgentina.apk
+          SHA=$(sha256sum DownloaderArgentina.apk | cut -d' ' -f1)
+          printf '{"versionCode": %s, "versionName": "%s", "sha256": "%s", "apk": "DownloaderArgentina.apk"}\n' "$VC" "$VN" "$SHA" > update.json
+          cat update.json
+
+      - name: Publicar la última versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Última versión" --notes "Versión automática para la actualización de la app."
+          gh release upload latest DownloaderArgentina.apk update.json --clobber
