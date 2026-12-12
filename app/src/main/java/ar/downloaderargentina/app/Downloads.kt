@@ -200,6 +200,16 @@ class Downloads private constructor(context: Context) {
         }
     }
 
+    // Borra archivos (y registros) que empiezan con un nombre, por ejemplo las actualizaciones viejas.
+    fun purge(prefix: String) {
+        synchronized(this) {
+            val gone = items.filter { it.name.startsWith(prefix) && it.state != DState.RUNNING }
+            items = items.filter { it !in gone }
+            save()
+        }
+        dir.listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() }
+    }
+
     fun clearFinished() {
         synchronized(this) {
             items = items.filter { it.state == DState.RUNNING || it.state == DState.PAUSED }
@@ -278,6 +288,12 @@ class Downloads private constructor(context: Context) {
         if (code != 200 && code != 206) {
             conn.disconnect()
             throw IOException("El servidor respondió con el código $code.")
+        }
+        val ctype = (conn.contentType ?: "").lowercase()
+        val nm = item.name.lowercase()
+        if (ctype.startsWith("text/html") && !nm.endsWith(".html") && !nm.endsWith(".htm")) {
+            conn.disconnect()
+            throw IOException("El sitio devolvió una página web en lugar del archivo. Probá abrir el enlace en el navegador.")
         }
         val append = code == 206 && existing > 0
         if (!append) existing = 0L

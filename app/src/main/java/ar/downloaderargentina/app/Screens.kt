@@ -68,11 +68,24 @@ sealed class Screen {
 @Composable
 fun DownloaderApp(isTv: Boolean, store: Store, downloads: ar.downloaderargentina.app.Downloads) {
     var screen by remember { mutableStateOf<Screen>(Screen.Splash) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var update by remember { mutableStateOf<UpdateInfo?>(null) }
+    LaunchedEffect(Unit) { update = checkUpdate(context) }
     Box(Modifier.fillMaxSize().background(Navy)) {
         when (val s = screen) {
             is Screen.Splash -> SplashScreen { screen = Screen.Home }
             is Screen.Home -> HomeScreen(
                 isTv,
+                update = update,
+                onUpdate = {
+                    val u = update
+                    if (u != null) {
+                        downloads.purge("DownloaderArgentina")
+                        update = null
+                        screen = Screen.Direct(u.url, u.sha256)
+                    }
+                },
+                onLater = { update = null },
                 onOpen = { name ->
                     screen = when (name) {
                         "Navegador" -> Screen.Browser(DEFAULT_URL)
@@ -276,7 +289,14 @@ fun AdBox(label: String, k: Float, modifier: Modifier) {
 }
 
 @Composable
-fun HomeScreen(isTv: Boolean, onOpen: (String) -> Unit, onGo: (String) -> Unit) {
+fun HomeScreen(
+    isTv: Boolean,
+    update: UpdateInfo?,
+    onUpdate: () -> Unit,
+    onLater: () -> Unit,
+    onOpen: (String) -> Unit,
+    onGo: (String) -> Unit
+) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val k = if (isTv) maxWidth.value / 1280f else minOf(maxWidth.value / 390f, 1.6f)
         var text by remember { mutableStateOf("") }
@@ -295,6 +315,7 @@ fun HomeScreen(isTv: Boolean, onOpen: (String) -> Unit, onGo: (String) -> Unit) 
                     SunLogo((52f * k).dp)
                     BrandText((26f * k).sp)
                 }
+                if (update != null) UpdateBanner(update, k, isTv, onUpdate, onLater)
                 Row(horizontalArrangement = Arrangement.spacedBy((20f * k).dp), verticalAlignment = Alignment.CenterVertically) {
                     UrlField(text, { text = it }, go, Modifier.weight(1f).height((84f * k).dp).focusRequester(focus), (26f * k).sp)
                     FocusButton("IR", go, Modifier.width((180f * k).dp).height((84f * k).dp), (32f * k).sp)
@@ -316,6 +337,7 @@ fun HomeScreen(isTv: Boolean, onOpen: (String) -> Unit, onGo: (String) -> Unit) 
                     SunLogo((40f * k).dp)
                     BrandText((18f * k).sp)
                 }
+                if (update != null) UpdateBanner(update, k, isTv, onUpdate, onLater)
                 UrlField(text, { text = it }, go, Modifier.fillMaxWidth().height((58f * k).dp), (18f * k).sp)
                 FocusButton("IR", go, Modifier.fillMaxWidth().height((56f * k).dp), (20f * k).sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((14f * k).dp)) {

@@ -212,6 +212,7 @@ fun DirectScreen(
                     Gap(16)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         FocusButton("Reintentar", { downloads.retry(item.id) }, Modifier.height(56.dp).focusRequester(focus), btn)
+                        ToolButton("Abrir en el navegador", true, Modifier.height(56.dp), btn) { onBrowser(url) }
                         ToolButton("Volver", true, Modifier.height(56.dp), btn, onHome)
                     }
                 }
