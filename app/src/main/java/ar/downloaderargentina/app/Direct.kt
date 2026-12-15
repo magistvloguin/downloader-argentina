@@ -87,16 +87,19 @@ suspend fun resolveMediafire(pageUrl: String): Result<String> = withContext(Disp
         val c = URL(pageUrl).openConnection() as HttpURLConnection
         c.connectTimeout = 15000
         c.readTimeout = 20000
-        c.setRequestProperty("User-Agent", BROWSER_UA)
+        c.setRequestProperty("User-Agent", DESKTOP_UA)
+        c.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
         c.setRequestProperty("Accept-Language", "es-AR,es;q=0.9,en;q=0.5")
-        val html = c.inputStream.bufferedReader().use { it.readText() }
+        val raw = c.inputStream.bufferedReader().use { it.readText() }
         c.disconnect()
-        val direct = Regex("https?://download[0-9a-z-]*\\.mediafire\\.com/[^\"'\\s<>\\\\]+").find(html)?.value
-            ?: Regex("data-scrambled-url=\"([^\"]+)\"").find(html)?.groupValues?.get(1)?.let {
+        val html = raw.replace("\\/", "/").replace("&amp;", "&").replace("\\u0026", "&")
+        var direct = Regex("(?:https?:)?//download[0-9a-z-]*\\.mediafire\\.com/[^\"'\\s<>\\\\]+").find(html)?.value
+            ?: Regex("data-scrambled-url=[\"']([^\"']+)[\"']").find(html)?.groupValues?.get(1)?.let {
                 String(Base64.decode(it, Base64.DEFAULT))
             }
+        if (direct != null && direct.startsWith("//")) direct = "https:" + direct
         if (direct != null && direct.startsWith("http")) {
-            Result.success(direct.replace("&amp;", "&"))
+            Result.success(direct)
         } else {
             Result.failure(Exception("No encontré el enlace de descarga en la página de MediaFire."))
         }
@@ -117,6 +120,7 @@ fun DirectScreen(
     isTv: Boolean,
     downloads: Downloads,
     onBrowser: (String) -> Unit,
+    onAutoBrowser: (String) -> Unit,
     onDownloads: () -> Unit,
     onHome: () -> Unit
 ) {
@@ -133,13 +137,13 @@ fun DirectScreen(
         if (isMediafirePage(url)) {
             val r = resolveMediafire(url)
             if (r.isFailure) {
-                failMsg = r.exceptionOrNull()?.message ?: "No se pudo preparar la descarga."
-                phase = "failed"
+                // Plan B: se abre la página en el navegador de la app y se busca el botón de descarga ahí.
+                onAutoBrowser(url)
                 return@LaunchedEffect
             }
             target = r.getOrThrow()
         }
-        dlId = downloads.start(target, BROWSER_UA, "", fileNameFromUrl(target), -1L, expectedSha)
+        dlId = downloads.start(target, uaFor(target), "", fileNameFromUrl(target), -1L, expectedSha)
         phase = "running"
     }
 

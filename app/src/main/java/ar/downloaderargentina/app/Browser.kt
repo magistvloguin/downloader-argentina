@@ -77,6 +77,13 @@ fun ToolButton(label: String, enabled: Boolean, modifier: Modifier, size: TextUn
 
 data class Tool(val label: String, val enabled: Boolean, val action: () -> Unit)
 
+// Lee de la página de MediaFire (ya cargada) la dirección real del botón de descarga.
+private const val GRAB_JS = "(function(){var b=document.getElementById('downloadButton');" +
+    "if(!b){var a=document.querySelector(\"a[href*='download'][href*='mediafire.com']\");return a?a.href:'';}" +
+    "var s=b.getAttribute('data-scrambled-url');if(s){try{return atob(s);}catch(e){}}" +
+    "var h=b.getAttribute('href')||'';return h.indexOf('http')===0?h:'';})()"
+
+
 data class PendingDownload(
     val url: String,
     val userAgent: String,
@@ -90,6 +97,7 @@ data class PendingDownload(
 fun BrowserScreen(
     startUrl: String,
     expectedSha: String,
+    autoGrab: Boolean,
     isTv: Boolean,
     store: Store,
     downloads: Downloads,
@@ -113,6 +121,20 @@ fun BrowserScreen(
     var shaUsed by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
 
+    // Prueba varias veces (la página tarda en armarse) hasta encontrar el enlace real del archivo.
+    fun grabLink(view: WebView, intento: Int) {
+        view.evaluateJavascript(GRAB_JS) { r ->
+            val s = (r ?: "").trim('"').replace("\\/", "/").replace("\\u0026", "&")
+            if (s.startsWith("http")) {
+                onDirect(s)
+            } else if (intento < 5) {
+                view.postDelayed({ grabLink(view, intento + 1) }, 1500L)
+            } else {
+                notice = "No pude iniciar la descarga sola. Tocá el botón Download de la página."
+            }
+        }
+    }
+
     val web = remember {
         WebView(context).apply {
             settings.javaScriptEnabled = true
@@ -131,6 +153,9 @@ fun BrowserScreen(
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
+                    if (autoGrab && view != null && url != null && isMediafirePage(url)) {
+                        grabLink(view, 0)
+                    }
                     loading = false
                     if (url != null) address = url
                     canBack = view?.canGoBack() ?: false

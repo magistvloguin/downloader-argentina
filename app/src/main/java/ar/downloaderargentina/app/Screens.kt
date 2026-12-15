@@ -55,7 +55,7 @@ sealed class Screen {
     object Splash : Screen()
     object Home : Screen()
     data class Soon(val title: String) : Screen()
-    data class Browser(val url: String, val sha: String = "") : Screen()
+    data class Browser(val url: String, val sha: String = "", val auto: Boolean = false) : Screen()
     data class Resolving(val code: String) : Screen()
     data class Direct(val url: String, val sha: String = "") : Screen()
     object Favorites : Screen()
@@ -103,7 +103,7 @@ fun DownloaderApp(isTv: Boolean, store: Store, downloads: ar.downloaderargentina
                 }
             )
             is Screen.Browser -> BrowserScreen(
-                s.url, s.sha, isTv, store, downloads,
+                s.url, s.sha, s.auto, isTv, store, downloads,
                 onExit = { screen = Screen.Home },
                 onFavorites = { screen = Screen.Favorites },
                 onHistory = { screen = Screen.History },
@@ -115,6 +115,7 @@ fun DownloaderApp(isTv: Boolean, store: Store, downloads: ar.downloaderargentina
                 DirectScreen(
                     s.url, s.sha, isTv, downloads,
                     onBrowser = { screen = Screen.Browser(it) },
+                    onAutoBrowser = { screen = Screen.Browser(it, auto = true) },
                     onDownloads = { screen = Screen.Downloads },
                     onHome = { screen = Screen.Home }
                 )
