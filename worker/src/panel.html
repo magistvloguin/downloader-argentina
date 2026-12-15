@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex,nofollow">
+<title>Panel · Downloader Argentina</title>
+<style>
+:root{--navy:#0A2540;--panel:#12355C;--field:#0F2D4D;--line:#3D6A99;--cel:#74ACDF;--gold:#F6B40E;--ink:#0B3C6E;--muted:#C9DCEE;--red:#FF8A80}
+*{box-sizing:border-box}
+body{margin:0;background:var(--navy);color:#fff;font-family:"Segoe UI",Arial,sans-serif;line-height:1.45}
+[hidden]{display:none!important}
+a{color:var(--cel)}
+.top{display:flex;align-items:center;gap:14px;padding:12px 20px;background:var(--panel);flex-wrap:wrap}
+.top b{font-size:20px}.top b span{color:var(--cel)}
+.top .sp{flex:1}
+nav{display:flex;gap:6px;padding:10px 20px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+nav button{background:var(--field);color:#fff;border:2px solid transparent;height:42px;padding:0 16px;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer}
+nav button.on{border-color:var(--gold);color:var(--gold)}
+main{padding:20px;max-width:1200px;margin:0 auto}
+h2{margin:0 0 14px;font-size:26px}
+button,input,select,textarea{font-family:inherit}
+.btn{background:var(--gold);color:var(--ink);border:0;height:42px;padding:0 18px;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer}
+.btn.alt{background:var(--cel);color:#0A2540}
+.btn.sm{height:34px;padding:0 12px;font-size:14px}
+.btn.red{background:var(--red);color:#3a0a0a}
+.btn:focus,nav button:focus,input:focus,select:focus{outline:3px solid #fff;outline-offset:2px}
+input,select,textarea{background:var(--field);color:#fff;border:2px solid var(--line);border-radius:10px;padding:8px 12px;font-size:16px;min-height:42px}
+input[type=checkbox]{min-height:0;width:20px;height:20px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.card{background:var(--panel);border-radius:18px;padding:18px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--panel);border-radius:16px;padding:16px}
+.stat .n{font-size:34px;font-weight:800;color:var(--gold)}
+.stat .l{color:var(--muted);font-size:14px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:760px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}
+th{color:var(--muted);font-weight:700}
+td.u{max-width:320px;overflow-wrap:anywhere}
+.tag{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:700;background:var(--field)}
+.tag.ok{color:#8DF5A8}.tag.off{color:var(--red)}.tag.exp{color:var(--gold)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.small{color:var(--muted);font-size:14px}
+.msg{min-height:24px;margin-top:8px;color:var(--muted)}.msg.bad{color:var(--gold)}
+dialog{background:var(--panel);color:#fff;border:2px solid var(--line);border-radius:20px;padding:22px;max-width:560px;width:calc(100% - 28px)}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+.f{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.f label{font-weight:700;font-size:15px}
+.f input,.f textarea,.f select{width:100%}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--gold);color:var(--ink);padding:10px 18px;border-radius:12px;font-weight:800;z-index:10;max-width:92%}
+#toast.bad{background:var(--red);color:#3a0a0a}
+.login{max-width:420px;margin:8vh auto;padding:0 18px}
+.qrbox{background:#fff;padding:10px;border-radius:12px;display:inline-block}
+.qrbox img{display:block;width:260px;height:260px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:120px}
+.bars div{flex:1;background:var(--cel);border-radius:6px 6px 0 0;min-height:3px;position:relative}
+.bars span{position:absolute;top:-18px;left:0;right:0;text-align:center;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="loginv" class="login" hidden>
+  <h2>Panel de administración</h2>
+  <p class="small">Downloader Argentina</p>
+  <form id="lf" class="card" autocomplete="on">
+    <div class="f"><label for="lu">Usuario</label><input id="lu" autocomplete="username" required></div>
+    <div class="f"><label for="lp">Contraseña</label><input id="lp" type="password" autocomplete="current-password" required></div>
+    <button class="btn" type="submit">Ingresar</button>
+    <div id="lm" class="msg" role="status"></div>
+  </form>
+</div>
+
+<div id="appv" hidden>
+  <div class="top"><b>DOWNLOADER <span>ARGENTINA</span></b><span class="small">Panel de administración</span><span class="sp"></span><span id="who" class="small"></span><button id="out" class="btn alt sm" type="button">Salir</button></div>
+  <nav id="tabs"></nav>
+  <main id="main"></main>
+</div>
+
+<dialog id="dlg"></dialog>
+<div id="toast" hidden></div>
+
+<script>
+(function () {
+  var TABS = [
+    ['resumen', 'Resumen'], ['codigos', 'Códigos'], ['denuncias', 'Denuncias'],
+    ['bloqueados', 'Sitios bloqueados'], ['usuarios', 'Usuarios'], ['actividad', 'Actividad']
+  ];
+  var current = 'resumen';
+  var main = document.getElementById('main');
+  var dlg = document.getElementById('dlg');
+
+  function h(tag, attrs) {
+    var e = document.createElement(tag);
+    attrs = attrs || {};
+    Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v === false || v === null || v === undefined) return;
+      if (k === 'class') e.className = v;
+      else if (k.indexOf('on') === 0) e.addEventListener(k.slice(2), v);
+      else if (k === 'value') e.value = v;
+      else e.setAttribute(k, v === true ? '' : v);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      var kids = [].concat(arguments[i]);
+      for (var j = 0; j < kids.length; j++) {
+        var c = kids[j];
+        if (c === null || c === undefined || c === false) continue;
+        e.append(c.nodeType ? c : document.createTextNode(String(c)));
+      }
+    }
+    return e;
+  }
+  function say(t, bad) {
+    var el = document.getElementById('toast');
+    el.textContent = t; el.className = bad ? 'bad' : ''; el.hidden = false;
+    clearTimeout(say.t); say.t = setTimeout(function () { el.hidden = true; }, 3500);
+  }
+  function api(path, method, body) {
+    return fetch('/admin/api/' + path, {
+      method: method || 'GET',
+      headers: { 'content-type': 'application/json', 'x-da': '1' },
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: 'same-origin'
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 401 && path !== 'login') { showLogin(); throw new Error(j.error || 'Sesión vencida'); }
+        if (!r.ok || j.ok === false) throw new Error(j.error || 'Ocurrió un error');
+        return j;
+      });
+    });
+  }
+  function fail(e) { say(e.message || 'Ocurrió un error', true); }
+  function fmt(ms) { return ms ? new Date(ms).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '—'; }
+  function fmtDay(ms) { return ms ? new Date(ms).toLocaleDateString('es-AR') : 'Sin vencimiento'; }
+  function origin() { return location.origin; }
+  function closeDlg() { if (dlg.open) dlg.close(); }
+  function openDlg(kids) { dlg.replaceChildren.apply(dlg, kids); if (!dlg.open) dlg.showModal(); }
+  function copy(t) {
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { say('Copiado'); });
+  }
+
+  /* ---------- ingreso ---------- */
+  function showLogin() {
+    document.getElementById('appv').hidden = true;
+    document.getElementById('loginv').hidden = false;
+  }
+  function showApp(user) {
+    document.getElementById('loginv').hidden = true;
+    document.getElementById('appv').hidden = false;
+    document.getElementById('who').textContent = 'Usuario: ' + user;
+    renderTabs(); go(current);
+  }
+  document.getElementById('lf').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var m = document.getElementById('lm'); m.textContent = 'Ingresando…'; m.className = 'msg';
+    api('login', 'POST', { user: document.getElementById('lu').value, pass: document.getElementById('lp').value })
+      .then(function (j) { document.getElementById('lp').value = ''; m.textContent = ''; showApp(j.user); })
+      .catch(function (err) { m.textContent = err.message; m.className = 'msg bad'; });
+  });
+  document.getElementById('out').addEventListener('click', function () {
+    api('logout', 'POST').then(showLogin).catch(showLogin);
+  });
+
+  function renderTabs() {
+    var nav = document.getElementById('tabs'); nav.replaceChildren();
+    TABS.forEach(function (t) {
+      nav.append(h('button', { type: 'button', class: t[0] === current ? 'on' : '', onclick: function () { go(t[0]); } }, t[1]));
+    });
+  }
+  function go(name) {
+    current = name; renderTabs(); main.replaceChildren(h('p', { class: 'small' }, 'Cargando…'));
+    var v = { resumen: viewSummary, codigos: viewCodes, denuncias: viewReports, bloqueados: viewBlocked, usuarios: viewUsers, actividad: viewActivity }[name];
+    v().catch(fail);
+  }
+
+  /* ---------- resumen ---------- */
+  function stat(n, l) { return h('div', { class: 'stat' }, h('div', { class: 'n' }, n), h('div', { class: 'l' }, l)); }
+  function viewSummary() {
+    return api('stats').then(function (j) {
+      var t = j.totals;
+      var maxN = 1; j.days.forEach(function (d) { if (d.n > maxN) maxN = d.n; });
+      var bars = h('div', { class: 'bars' });
+      j.days.forEach(function (d) {
+        var b = h('div', { title: new Date(d.d * 86400000).toLocaleDateString('es-AR') + ': ' + d.n }, h('span', {}, d.n));
+        b.style.height = Math.max(4, Math.round(d.n / maxN * 100)) + '%'; bars.append(b);
+      });
+      var top = h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Código'), h('th', {}, 'Destino'), h('th', {}, 'Visitas'))),
+        h('tbody', {}, j.top.filter(function (r) { return r.hits > 0; }).map(function (r) {
+          return h('tr', {}, h('td', {}, r.code), h('td', { class: 'u' }, r.title || r.url), h('td', {}, r.hits));
+        })));
+      main.replaceChildren(h('h2', {}, 'Resumen'),
+        h('div', { class: 'grid' }, stat(t.total, 'Códigos en total'), stat(t.active, 'Activos'), stat(t.hits, 'Aperturas totales'),
+          stat(t.user_codes, 'Creados por usuarios'), stat(j.reports, 'Denuncias pendientes')),
+        h('div', { class: 'card' }, h('b', {}, 'Códigos creados en los últimos 14 días'), h('div', { style: 'height:24px' }), j.days.length ? bars : h('p', { class: 'small' }, 'Todavía no hay datos.')),
+        h('div', { class: 'card tw' }, h('b', {}, 'Los 10 códigos más abiertos'), top));
+    });
+  }
+
+  /* ---------- códigos ---------- */
+  var filt = { q: '', kind: '', state: '' };
+  function viewCodes() {
+    var qs = 'codes?q=' + encodeURIComponent(filt.q) + '&kind=' + filt.kind + '&state=' + filt.state;
+    return api(qs).then(function (j) {
+      var qi = h('input', { type: 'search', placeholder: 'Buscar código, enlace o título', value: filt.q, 'aria-label': 'Buscar', onkeydown: function (e) { if (e.key === 'Enter') { filt.q = qi.value; go('codigos'); } } });
+      var ks = sel([['', 'Todos los orígenes'], ['admin', 'Creados por mí'], ['user', 'Creados por usuarios']], filt.kind, function (v) { filt.kind = v; go('codigos'); });
+      var ss = sel([['', 'Todos los estados'], ['active', 'Activos'], ['inactive', 'Desactivados'], ['expired', 'Vencidos']], filt.state, function (v) { filt.state = v; go('codigos'); });
+      var rows = j.codes.map(codeRow);
+      main.replaceChildren(h('h2', {}, 'Códigos'),
+        h('div', { class: 'bar' }, qi, h('button', { class: 'btn alt', type: 'button', onclick: function () { filt.q = qi.value; go('codigos'); } }, 'Buscar'), ks, ss,
+          h('span', { class: 'sp' }), h('button', { class: 'btn', type: 'button', onclick: function () { codeForm(null); } }, '+ Nuevo código')),
+        h('p', { class: 'small' }, j.total + ' códigos' + (j.total > 100 ? ' (se muestran los 100 más nuevos)' : '')),
+        h('div', { class: 'card tw' }, h('table', {}, h('thead', {}, h('tr', {}, ['Código', 'Destino', 'Estado', 'Vence', 'Visitas', 'Creado', ''].map(function (x) { return h('th', {}, x); }))), h('tbody', {}, rows))));
+    });
+  }
+  function sel(opts, val, on) {
+    var s = h('select', { onchange: function () { on(s.value); } }, opts.map(function (o) { return h('option', { value: o[0], selected: o[0] === val }, o[1]); }));
+    return s;
+  }
+  function stateTag(c) {
+    var expd = c.expires_at && c.expires_at < Date.now();
+    if (!c.active) return h('span', { class: 'tag off' }, 'Desactivado');
+    if (expd) return h('span', { class: 'tag exp' }, 'Vencido');
+    return h('span', { class: 'tag ok' }, 'Activo');
+  }
+  function codeRow(c) {
+    return h('tr', {},
+      h('td', {}, h('b', {}, c.code), h('div', { class: 'small' }, c.kind === 'user' ? 'usuario' : 'admin')),
+      h('td', { class: 'u' }, c.title ? h('div', {}, h('b', {}, c.title)) : null, c.url, c.sha256 ? h('div', { class: 'small' }, 'SHA-256 cargado') : null),
+      h('td', {}, stateTag(c)), h('td', {}, fmtDay(c.expires_at)), h('td', {}, c.hits), h('td', {}, fmt(c.created_at)),
+      h('td', {}, h('div', { class: 'acts' },
+        h('button', { class: 'btn sm', type: 'button', onclick: function () { codeForm(c); } }, 'Editar'),
+        h('button', { class: 'btn sm alt', type: 'button', onclick: function () {
+          api('codes/' + c.code, 'PUT', { active: !c.active }).then(function () { say(c.active ? 'Código desactivado' : 'Código activado'); go('codigos'); }).catch(fail);
+        } }, c.active ? 'Desactivar' : 'Activar'),
+        h('button', { class: 'btn sm alt', type: 'button', onclick: function () { qrDialog(c); } }, 'QR'),
+        h('button', { class: 'btn sm alt', type: 'button', onclick: function () { copy(origin() + '/' + c.code); } }, 'Copiar enlace'),
+        h('button', { class: 'btn sm red', type: 'button', onclick: function () {
+          if (confirm('¿Eliminar el código ' + c.code + '? No se puede deshacer.')) api('codes/' + c.code, 'DELETE').then(function () { say('Código eliminado'); go('codigos'); }).catch(fail);
+        } }, 'Eliminar'))));
+  }
+  function field(label, input, hint) {
+    return h('div', { class: 'f' }, h('label', {}, label), input, hint ? h('span', { class: 'small' }, hint) : null);
+  }
+  function codeForm(c) {
+    var isNew = !c;
+    var code = h('input', { value: c ? c.code : '', placeholder: 'Vacío = se genera solo (5 números)', inputmode: 'numeric', disabled: !isNew });
+    var url = h('input', { value: c ? c.url : '', placeholder: 'https://ejemplo.com/archivo.apk', type: 'text' });
+    var title = h('input', { value: c ? c.title : '', placeholder: 'Nombre para reconocerlo (opcional)' });
+    var sha = h('input', { value: c ? c.sha256 : '', placeholder: 'SHA-256 del archivo (opcional)' });
+    var exp = h('input', { type: 'date', value: c && c.expires_at ? new Date(c.expires_at - 3 * 3600000).toISOString().slice(0, 10) : '' });
+    var act = h('input', { type: 'checkbox', checked: c ? c.active : true });
+    var msg = h('div', { class: 'msg bad' });
+    var form = h('form', {}, h('h2', {}, isNew ? 'Nuevo código' : 'Editar código ' + c.code),
+      field('Código', code, isNew ? 'Entre 3 y 9 números. Si lo dejás vacío se genera uno de 5.' : null),
+      field('Dirección de destino', url),
+      field('Título', title),
+      field('SHA-256 (opcional)', sha, 'Si lo cargás, la app verifica que el archivo descargado coincida.'),
+      field('Vence el (opcional)', exp, 'Después de esa fecha el código deja de funcionar.'),
+      h('div', { class: 'f' }, h('label', {}, h('span', {}, 'Activo '), act)),
+      msg,
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', type: 'submit' }, 'Guardar'),
+        h('button', { class: 'btn alt', type: 'button', onclick: closeDlg }, 'Cancelar')));
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); msg.textContent = '';
+      var body = { url: url.value, title: title.value, sha256: sha.value, expires: exp.value, active: act.checked };
+      var p = isNew ? api('codes', 'POST', Object.assign({ code: code.value }, body)) : api('codes/' + c.code, 'PUT', body);
+      p.then(function (j) { closeDlg(); say(isNew ? 'Código creado: ' + j.code : 'Guardado'); go('codigos'); }).catch(function (err) { msg.textContent = err.message; });
+    });
+    openDlg([form]);
+  }
+  function qrDialog(c) {
+    var link = origin() + '/' + c.code;
+    openDlg([h('h2', {}, 'QR del código ' + c.code),
+      h('div', { class: 'qrbox' }, h('img', { src: '/qr/' + c.code + '.svg', alt: 'Código QR de ' + link })),
+      h('p', { class: 'small' }, link),
+      h('div', { class: 'row' },
+        h('a', { class: 'btn', href: '/qr/' + c.code + '.svg', download: 'qr-' + c.code + '.svg' }, 'Descargar'),
+        h('button', { class: 'btn alt', type: 'button', onclick: closeDlg }, 'Cerrar'))]);
+  }
+
+  /* ---------- denuncias ---------- */
+  function viewReports() {
+    return api('reports').then(function (j) {
+      var rows = j.reports.map(function (r) {
+        function act(a, label, cls) {
+          return h('button', { class: 'btn sm ' + cls, type: 'button', onclick: function () {
+            var warn = a === 'block' ? '¿Bloquear el sitio de este enlace y desactivar todos sus códigos?' : '¿Seguro?';
+            if (confirm(warn)) api('reports/' + r.id, 'POST', { action: a }).then(function (x) { say(x.message); go('denuncias'); }).catch(fail);
+          } }, label);
+        }
+        return h('tr', {}, h('td', {}, fmt(r.created_at)), h('td', {}, h('b', {}, r.code), h('div', { class: 'small' }, r.url ? (r.active ? 'activo' : 'ya desactivado') : 'el código no existe')),
+          h('td', { class: 'u' }, r.url || '—'), h('td', { class: 'u' }, r.reason || '(sin detalle)'),
+          h('td', {}, h('div', { class: 'acts' }, r.url ? act('disable', 'Desactivar código', '') : null, r.url ? act('block', 'Bloquear sitio', 'red') : null, act('dismiss', 'Descartar', 'alt'))));
+      });
+      main.replaceChildren(h('h2', {}, 'Denuncias'),
+        j.reports.length ? h('div', { class: 'card tw' }, h('table', {}, h('thead', {}, h('tr', {}, ['Fecha', 'Código', 'Destino', 'Motivo', ''].map(function (x) { return h('th', {}, x); }))), h('tbody', {}, rows)))
+          : h('p', { class: 'card' }, 'No hay denuncias pendientes.'));
+    });
+  }
+
+  /* ---------- sitios bloqueados ---------- */
+  function viewBlocked() {
+    return api('blocked').then(function (j) {
+      var dom = h('input', { placeholder: 'ejemplo.com' }), why = h('input', { placeholder: 'Motivo (opcional)' });
+      var rows = j.blocked.map(function (b) {
+        return h('tr', {}, h('td', {}, b.domain), h('td', {}, b.reason), h('td', {}, h('button', { class: 'btn sm alt', type: 'button', onclick: function () {
+          api('blocked/' + b.domain, 'DELETE').then(function () { say('Sitio desbloqueado'); go('bloqueados'); }).catch(fail);
+        } }, 'Desbloquear')));
+      });
+      main.replaceChildren(h('h2', {}, 'Sitios bloqueados'),
+        h('p', { class: 'small' }, 'Nadie puede acortar enlaces de estos sitios. Al bloquear uno, sus códigos activos se desactivan.'),
+        h('div', { class: 'bar' }, dom, why, h('button', { class: 'btn', type: 'button', onclick: function () {
+          api('blocked', 'POST', { domain: dom.value, reason: why.value }).then(function (x) { say('Sitio bloqueado. Códigos desactivados: ' + x.disabled); go('bloqueados'); }).catch(fail);
+        } }, 'Bloquear sitio')),
+        j.blocked.length ? h('div', { class: 'card tw' }, h('table', { style: 'min-width:0' }, h('thead', {}, h('tr', {}, h('th', {}, 'Sitio'), h('th', {}, 'Motivo'), h('th', {}, ''))), h('tbody', {}, rows))) : h('p', { class: 'card' }, 'No hay sitios bloqueados.'));
+    });
+  }
+
+  /* ---------- usuarios ---------- */
+  function viewUsers() {
+    return api('users').then(function (j) {
+      var nu = h('input', { placeholder: 'usuario nuevo', autocomplete: 'off' }), np = h('input', { type: 'password', placeholder: 'contraseña (mínimo 10 caracteres)', autocomplete: 'new-password' });
+      var cur = h('input', { type: 'password', placeholder: 'contraseña actual', autocomplete: 'current-password' }), nxt = h('input', { type: 'password', placeholder: 'contraseña nueva (mínimo 10)', autocomplete: 'new-password' });
+      var rows = j.users.map(function (u) {
+        return h('tr', {}, h('td', {}, u.username, u.username === j.me ? ' (vos)' : ''), h('td', {}, fmt(u.created_at)),
+          h('td', {}, u.username === j.me ? '' : h('button', { class: 'btn sm red', type: 'button', onclick: function () {
+            if (confirm('¿Eliminar al administrador ' + u.username + '?')) api('users/' + u.id, 'DELETE').then(function () { say('Administrador eliminado'); go('usuarios'); }).catch(fail);
+          } }, 'Eliminar')));
+      });
+      main.replaceChildren(h('h2', {}, 'Usuarios administradores'),
+        h('div', { class: 'card tw' }, h('table', { style: 'min-width:0' }, h('thead', {}, h('tr', {}, h('th', {}, 'Usuario'), h('th', {}, 'Creado'), h('th', {}, ''))), h('tbody', {}, rows))),
+        h('div', { class: 'card' }, h('b', {}, 'Agregar administrador'), h('div', { class: 'bar', style: 'margin-top:10px' }, nu, np, h('button', { class: 'btn', type: 'button', onclick: function () {
+          api('users', 'POST', { user: nu.value, pass: np.value }).then(function () { say('Administrador creado'); go('usuarios'); }).catch(fail);
+        } }, 'Agregar'))),
+        h('div', { class: 'card' }, h('b', {}, 'Cambiar mi contraseña'), h('div', { class: 'bar', style: 'margin-top:10px' }, cur, nxt, h('button', { class: 'btn alt', type: 'button', onclick: function () {
+          api('password', 'POST', { current: cur.value, next: nxt.value }).then(function () { cur.value = ''; nxt.value = ''; say('Contraseña cambiada'); }).catch(fail);
+        } }, 'Cambiar'))));
+    });
+  }
+
+  /* ---------- actividad ---------- */
+  function viewActivity() {
+    return api('activity').then(function (j) {
+      var rows = j.activity.map(function (a) { return h('tr', {}, h('td', {}, fmt(a.at)), h('td', {}, a.user), h('td', {}, a.action), h('td', { class: 'u' }, a.detail)); });
+      main.replaceChildren(h('h2', {}, 'Registro de actividad'), h('p', { class: 'small' }, 'Las últimas 200 acciones.'),
+        h('div', { class: 'card tw' }, h('table', {}, h('thead', {}, h('tr', {}, ['Cuándo', 'Quién', 'Qué hizo', 'Detalle'].map(function (x) { return h('th', {}, x); }))), h('tbody', {}, rows))));
+    });
+  }
+
+  /* ---------- inicio ---------- */
+  api('me').then(function (j) { showApp(j.user); }).catch(function () { showLogin(); });
+})();
+</script>
+</body>
+</html>
