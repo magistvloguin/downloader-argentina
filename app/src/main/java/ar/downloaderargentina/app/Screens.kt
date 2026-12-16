@@ -71,6 +71,15 @@ fun DownloaderApp(isTv: Boolean, store: Store, downloads: ar.downloaderargentina
     val context = androidx.compose.ui.platform.LocalContext.current
     var update by remember { mutableStateOf<UpdateInfo?>(null) }
     LaunchedEffect(Unit) { update = checkUpdate(context) }
+    var ads by remember { mutableStateOf<AdsConfig?>(null) }
+    var adsFetchedAt by remember { mutableStateOf(0L) }
+    val onHome = screen is Screen.Home
+    LaunchedEffect(onHome) {
+        if (onHome && System.currentTimeMillis() - adsFetchedAt > 600000L) {
+            adsFetchedAt = System.currentTimeMillis()
+            ads = fetchAds(isTv) ?: ads
+        }
+    }
     Box(Modifier.fillMaxSize().background(Navy)) {
         when (val s = screen) {
             is Screen.Splash -> SplashScreen { screen = Screen.Home }
@@ -86,6 +95,10 @@ fun DownloaderApp(isTv: Boolean, store: Store, downloads: ar.downloaderargentina
                     }
                 },
                 onLater = { update = null },
+                ads = ads,
+                onAd = { u ->
+                    screen = if (isDirectFile(u)) Screen.Direct(u) else Screen.Browser(u)
+                },
                 onOpen = { name ->
                     screen = when (name) {
                         "Navegador" -> Screen.Browser(DEFAULT_URL)
@@ -295,6 +308,8 @@ fun HomeScreen(
     update: UpdateInfo?,
     onUpdate: () -> Unit,
     onLater: () -> Unit,
+    ads: AdsConfig?,
+    onAd: (String) -> Unit,
     onOpen: (String) -> Unit,
     onGo: (String) -> Unit
 ) {
@@ -309,7 +324,7 @@ fun HomeScreen(
 
         if (isTv) {
             Column(
-                Modifier.fillMaxSize().padding(horizontal = (64f * k).dp, vertical = (28f * k).dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = (64f * k).dp, vertical = (28f * k).dp),
                 verticalArrangement = Arrangement.spacedBy((28f * k).dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((14f * k).dp)) {
@@ -327,7 +342,9 @@ fun HomeScreen(
                     Tile("Archivos", 2, k, Modifier.weight(1f).height((190f * k).dp)) { onOpen("Archivos") }
                     Tile("Favoritos", 3, k, Modifier.weight(1f).height((190f * k).dp)) { onOpen("Favoritos") }
                 }
-                AdBox("ADS TV BANNER", k, Modifier.fillMaxWidth().height((110f * k).dp))
+                AdSlot(ads, "home_banner", false, k, 90f, onAd)
+                AdSlot(ads, "home_block", false, k, 170f, onAd)
+                AdSlot(ads, "tv_banner", true, k, 110f, onAd)
             }
         } else {
             Column(
@@ -349,7 +366,9 @@ fun HomeScreen(
                     Tile("Archivos", 2, k * 0.7f, Modifier.weight(1f).height((128f * k).dp)) { onOpen("Archivos") }
                     Tile("Favoritos", 3, k * 0.7f, Modifier.weight(1f).height((128f * k).dp)) { onOpen("Favoritos") }
                 }
-                AdBox("ADS MOBILE BANNER", k * 0.8f, Modifier.fillMaxWidth().height((100f * k).dp))
+                AdSlot(ads, "home_banner", false, k, 80f, onAd)
+                AdSlot(ads, "home_block", false, k, 170f, onAd)
+                AdSlot(ads, "mobile_banner", true, k, 100f, onAd)
             }
         }
     }
