@@ -42,6 +42,44 @@ const SCHEMA = [
      action TEXT NOT NULL,
      detail TEXT NOT NULL DEFAULT ''
    )`,
+  `CREATE TABLE IF NOT EXISTS ad_spaces (
+     key TEXT PRIMARY KEY,
+     name TEXT NOT NULL,
+     enabled INTEGER NOT NULL DEFAULT 1,
+     fallback INTEGER NOT NULL DEFAULT 0,
+     fb_title TEXT NOT NULL DEFAULT 'Espacio publicitario',
+     fb_text TEXT NOT NULL DEFAULT 'Tu publicidad acá',
+     interval_s INTEGER NOT NULL DEFAULT 10
+   )`,
+  `CREATE TABLE IF NOT EXISTS ad_images (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     mime TEXT NOT NULL,
+     data TEXT NOT NULL,
+     created_at INTEGER NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS ads (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     space TEXT NOT NULL,
+     title TEXT NOT NULL DEFAULT '',
+     description TEXT NOT NULL DEFAULT '',
+     url TEXT NOT NULL DEFAULT '',
+     image_id INTEGER,
+     starts_at INTEGER,
+     ends_at INTEGER,
+     priority INTEGER NOT NULL DEFAULT 5,
+     devices TEXT NOT NULL DEFAULT 'all',
+     active INTEGER NOT NULL DEFAULT 1,
+     impressions INTEGER NOT NULL DEFAULT 0,
+     clicks INTEGER NOT NULL DEFAULT 0,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   )`,
+  `INSERT OR IGNORE INTO ad_spaces (key, name, enabled, fallback) VALUES ('home_banner', 'ADS HOME BANNER', 1, 0)`,
+  `INSERT OR IGNORE INTO ad_spaces (key, name, enabled, fallback) VALUES ('home_block', 'ADS HOME BLOCK', 1, 0)`,
+  `INSERT OR IGNORE INTO ad_spaces (key, name, enabled, fallback) VALUES ('mobile_banner', 'ADS MOBILE BANNER', 1, 1)`,
+  `INSERT OR IGNORE INTO ad_spaces (key, name, enabled, fallback) VALUES ('tv_banner', 'ADS TV BANNER', 1, 1)`,
+  `INSERT OR IGNORE INTO ad_spaces (key, name, enabled, fallback) VALUES ('categorias', 'ADS CATEGORÍAS', 1, 0)`,
+  `INSERT OR IGNORE INTO ad_spaces (key, name, enabled, fallback) VALUES ('destacado', 'ADS CONTENIDO DESTACADO', 1, 0)`,
   `CREATE TABLE IF NOT EXISTS reports (
      id INTEGER PRIMARY KEY AUTOINCREMENT,
      code TEXT NOT NULL,
@@ -156,3 +194,9 @@ export function randomCode(len) {
   return String(min + (a[0] % span));
 }
 
+
+export async function log(env, user, action, detail = "") {
+  await env.DB.prepare("INSERT INTO activity (at, user, action, detail) VALUES (?, ?, ?, ?)")
+    .bind(Date.now(), user, action, String(detail).slice(0, 300))
+    .run();
+}

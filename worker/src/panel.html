@@ -84,7 +84,7 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
 <script>
 (function () {
   var TABS = [
-    ['resumen', 'Resumen'], ['codigos', 'Códigos'], ['denuncias', 'Denuncias'],
+    ['resumen', 'Resumen'], ['codigos', 'Códigos'], ['publicidad', 'Publicidad'], ['denuncias', 'Denuncias'],
     ['bloqueados', 'Sitios bloqueados'], ['usuarios', 'Usuarios'], ['actividad', 'Actividad']
   ];
   var current = 'resumen';
@@ -171,7 +171,7 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
   }
   function go(name) {
     current = name; renderTabs(); main.replaceChildren(h('p', { class: 'small' }, 'Cargando…'));
-    var v = { resumen: viewSummary, codigos: viewCodes, denuncias: viewReports, bloqueados: viewBlocked, usuarios: viewUsers, actividad: viewActivity }[name];
+    var v = { resumen: viewSummary, codigos: viewCodes, publicidad: viewAds, denuncias: viewReports, bloqueados: viewBlocked, usuarios: viewUsers, actividad: viewActivity }[name];
     v().catch(fail);
   }
 
@@ -279,6 +279,131 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
       h('div', { class: 'row' },
         h('a', { class: 'btn', href: '/qr/' + c.code + '.svg', download: 'qr-' + c.code + '.svg' }, 'Descargar'),
         h('button', { class: 'btn alt', type: 'button', onclick: closeDlg }, 'Cerrar'))]);
+  }
+
+
+  /* ---------- publicidad ---------- */
+  var adFilter = '';
+  var DEV = { all: 'Todos', tv: 'Solo TV', mobile: 'Celular y tablet' };
+  var HINT = {
+    home_banner: 'Banner ancho y bajo, por ejemplo 1200×150.',
+    home_block: 'Bloque grande, por ejemplo 1200×600.',
+    mobile_banner: 'Banner ancho y bajo, por ejemplo 1000×280.',
+    tv_banner: 'Banner muy ancho y bajo, por ejemplo 1280×110.',
+    categorias: 'Banner ancho, por ejemplo 1200×200.',
+    destacado: 'Bloque grande, por ejemplo 1200×600.'
+  };
+  function pct(c, i) { return i ? (c * 100 / i).toFixed(1) + '%' : '—'; }
+  function viewAds() {
+    return Promise.all([api('ads/spaces'), api('ads?space=' + adFilter)]).then(function (r) {
+      var spaces = r[0].spaces, ads = r[1].ads;
+      var names = {}; spaces.forEach(function (s) { names[s.key] = s.name; });
+      var fsel = sel([['', 'Todos los espacios']].concat(spaces.map(function (s) { return [s.key, s.name]; })), adFilter, function (v) { adFilter = v; go('publicidad'); });
+      var rows = ads.map(function (a) {
+        return h('tr', {},
+          h('td', {}, a.image_id ? h('img', { src: '/ads/img/' + a.image_id, alt: '', style: 'width:120px;height:auto;border-radius:6px;display:block' }) : h('span', { class: 'small' }, 'sin imagen')),
+          h('td', {}, names[a.space] || a.space, h('div', { class: 'small' }, DEV[a.devices] || a.devices)),
+          h('td', { class: 'u' }, a.title ? h('b', {}, a.title) : null, a.description ? h('div', { class: 'small' }, a.description) : null, a.url ? h('div', { class: 'small' }, a.url) : h('div', { class: 'small' }, 'sin enlace')),
+          h('td', {}, a.priority),
+          h('td', {}, (a.starts_at ? fmtDay(a.starts_at) : 'ya') + ' → ' + (a.ends_at ? fmtDay(a.ends_at) : 'sin fin')),
+          h('td', {}, a.active ? h('span', { class: 'tag ok' }, 'Activo') : h('span', { class: 'tag off' }, 'Apagado')),
+          h('td', {}, a.impressions + ' / ' + a.clicks, h('div', { class: 'small' }, pct(a.clicks, a.impressions))),
+          h('td', {}, h('div', { class: 'acts' },
+            h('button', { class: 'btn sm', type: 'button', onclick: function () { adForm(a, spaces); } }, 'Editar'),
+            h('button', { class: 'btn sm alt', type: 'button', onclick: function () {
+              api('ads/' + a.id, 'PUT', { active: !a.active }).then(function () { say(a.active ? 'Anuncio apagado' : 'Anuncio activado'); go('publicidad'); }).catch(fail);
+            } }, a.active ? 'Apagar' : 'Activar'),
+            h('button', { class: 'btn sm red', type: 'button', onclick: function () {
+              if (confirm('¿Eliminar este anuncio?')) api('ads/' + a.id, 'DELETE').then(function () { say('Anuncio eliminado'); go('publicidad'); }).catch(fail);
+            } }, 'Eliminar'))));
+      });
+      main.replaceChildren(h('h2', {}, 'Publicidad'),
+        h('p', { class: 'small' }, 'Cada espacio se maneja por separado. Los cambios se ven en la app en minutos, sin actualizarla. Las impresiones y los clics se cuentan cada vez que la app muestra o toca un anuncio.'),
+        h('div', { class: 'grid', style: 'grid-template-columns:repeat(auto-fit,minmax(300px,1fr))' }, spaces.map(spaceCard)),
+        h('h2', {}, 'Anuncios'),
+        h('div', { class: 'bar' }, fsel, h('span', { class: 'sp' }), h('button', { class: 'btn', type: 'button', onclick: function () { adForm(null, spaces); } }, '+ Nuevo anuncio')),
+        ads.length ? h('div', { class: 'card tw' }, h('table', {}, h('thead', {}, h('tr', {}, ['Imagen', 'Espacio', 'Anuncio', 'Prioridad', 'Vigencia', 'Estado', 'Impr. / clics', ''].map(function (x) { return h('th', {}, x); }))), h('tbody', {}, rows)))
+          : h('p', { class: 'card' }, 'Todavía no hay anuncios' + (adFilter ? ' en este espacio.' : '.')));
+    });
+  }
+  function spaceCard(s) {
+    var en = h('input', { type: 'checkbox', checked: s.enabled });
+    var fb = h('input', { type: 'checkbox', checked: s.fallback });
+    var ft = h('input', { value: s.fb_title, placeholder: 'Título cuando no hay anuncio' });
+    var fx = h('input', { value: s.fb_text, placeholder: 'Texto cuando no hay anuncio' });
+    var iv = h('input', { type: 'number', min: '3', max: '60', value: s.interval_s, style: 'width:90px' });
+    return h('div', { class: 'card', style: 'margin:0' },
+      h('div', { class: 'row' }, h('b', {}, s.name), h('span', { class: 'sp' }), s.enabled ? h('span', { class: 'tag ok' }, 'Encendido') : h('span', { class: 'tag off' }, 'Apagado')),
+      h('p', { class: 'small' }, s.ads + ' anuncios · ' + s.impressions + ' impresiones · ' + s.clicks + ' clics'),
+      h('p', { class: 'small' }, HINT[s.key]),
+      h('div', { class: 'f' }, h('label', {}, en, ' Espacio encendido')),
+      h('div', { class: 'f' }, h('label', {}, fb, ' Mostrar una alternativa cuando no hay anuncios')), ft, h('div', { style: 'height:6px' }), fx,
+      h('div', { class: 'f', style: 'margin-top:10px' }, h('label', {}, 'Segundos entre anuncios (si hay varios)'), iv),
+      h('button', { class: 'btn sm', type: 'button', onclick: function () {
+        api('ads/spaces/' + s.key, 'PUT', { enabled: en.checked, fallback: fb.checked, fb_title: ft.value, fb_text: fx.value, interval_s: Number(iv.value) })
+          .then(function () { say('Guardado'); go('publicidad'); }).catch(fail);
+      } }, 'Guardar'));
+  }
+  function resizeImage(file, cb) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var scale = Math.min(1, 1280 / img.width), w = Math.round(img.width * scale), hh = Math.round(img.height * scale), q = 0.85, data = '';
+        for (var i = 0; i < 10; i++) {
+          var c = document.createElement('canvas'); c.width = w; c.height = hh;
+          var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, hh); g.drawImage(img, 0, 0, w, hh);
+          data = c.toDataURL('image/jpeg', q);
+          if (data.length * 0.75 <= 380000) break;
+          q -= 0.1;
+          if (q < 0.4) { w = Math.round(w * 0.8); hh = Math.round(hh * 0.8); q = 0.7; }
+        }
+        cb(null, data);
+      };
+      img.onerror = function () { cb(new Error('No se pudo leer esa imagen.')); };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  }
+  function adForm(a, spaces) {
+    var isNew = !a;
+    var space = h('select', { disabled: !isNew }, spaces.map(function (s) { return h('option', { value: s.key, selected: a ? s.key === a.space : s.key === (adFilter || 'tv_banner') }, s.name); }));
+    var title = h('input', { value: a ? a.title : '', placeholder: 'Título (opcional si hay imagen)' });
+    var desc = h('input', { value: a ? a.description : '', placeholder: 'Descripción (opcional)' });
+    var url = h('input', { value: a ? a.url : '', placeholder: 'https://… enlace al tocar el anuncio (opcional)' });
+    var pri = h('select', {}, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return h('option', { value: n, selected: n === (a ? a.priority : 5) }, n + (n === 10 ? ' (máxima)' : n === 1 ? ' (mínima)' : '')); }));
+    var dev = h('select', {}, [['all', 'Todos los dispositivos'], ['tv', 'Solo TV'], ['mobile', 'Solo celular y tablet']].map(function (o) { return h('option', { value: o[0], selected: o[0] === (a ? a.devices : 'all') }, o[1]); }));
+    var st = h('input', { type: 'date', value: a && a.starts_at ? new Date(a.starts_at).toISOString().slice(0, 10) : '' });
+    var en = h('input', { type: 'date', value: a && a.ends_at ? new Date(a.ends_at - 3 * 3600000).toISOString().slice(0, 10) : '' });
+    var act = h('input', { type: 'checkbox', checked: a ? a.active : true });
+    var preview = h('img', { alt: '', style: 'max-width:100%;border-radius:8px;display:' + (a && a.image_id ? 'block' : 'none'), src: a && a.image_id ? '/ads/img/' + a.image_id : '' });
+    var newImage = null, removeImage = false;
+    var file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', onchange: function () {
+      if (!file.files[0]) return;
+      resizeImage(file.files[0], function (err, data) {
+        if (err) { msg.textContent = err.message; return; }
+        newImage = data; removeImage = false; preview.src = data; preview.style.display = 'block'; msg.textContent = '';
+      });
+    } });
+    var msg = h('div', { class: 'msg bad' });
+    var form = h('form', {}, h('h2', {}, isNew ? 'Nuevo anuncio' : 'Editar anuncio'),
+      field('Espacio', space, HINT[(a ? a.space : (adFilter || 'tv_banner'))]),
+      field('Imagen', file, 'Se achica sola a un tamaño liviano. JPG, PNG o WEBP.'), preview,
+      a && a.image_id ? h('div', { class: 'f' }, h('label', {}, h('input', { type: 'checkbox', onchange: function (e) { removeImage = e.target.checked; if (removeImage) { newImage = null; preview.style.display = 'none'; } } }), ' Quitar la imagen')) : null,
+      field('Título', title), field('Descripción', desc), field('Enlace de destino', url),
+      field('Prioridad', pri, 'Se muestran los de mayor prioridad. Si hay varios iguales, rotan.'), field('Dispositivos', dev),
+      field('Empieza el (opcional)', st), field('Termina el (opcional)', en),
+      h('div', { class: 'f' }, h('label', {}, act, ' Anuncio activo')), msg,
+      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, 'Guardar'), h('button', { class: 'btn alt', type: 'button', onclick: closeDlg }, 'Cancelar')));
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); msg.textContent = '';
+      var body = { title: title.value, description: desc.value, url: url.value, priority: Number(pri.value), devices: dev.value, starts: st.value, ends: en.value, active: act.checked };
+      if (newImage) body.image = newImage;
+      if (removeImage) body.removeImage = true;
+      var p = isNew ? api('ads', 'POST', Object.assign({ space: space.value }, body)) : api('ads/' + a.id, 'PUT', body);
+      p.then(function () { closeDlg(); say('Guardado'); go('publicidad'); }).catch(function (err) { msg.textContent = err.message; });
+    });
+    openDlg([form]);
   }
 
   /* ---------- denuncias ---------- */

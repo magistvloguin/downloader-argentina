@@ -1,5 +1,6 @@
 import { homePage, infoPage, messagePage, termsPage } from "./pages.js";
 import { handleAdmin } from "./admin.js";
+import { publicAds, adImage, adEvents } from "./ads.js";
 import qrcode from "qrcode-generator";
 import {
   SEC, bad, json, html, ensureSchema, hashIp, bump, verifyTurnstile, validateUrl, randomCode,
@@ -99,6 +100,10 @@ export default {
       }
       if (path === "/api/shorten" && request.method === "POST") return await shorten(request, env);
       if (path === "/api/report" && request.method === "POST") return await report(request, env);
+      if (path === "/api/ads" && get) return await publicAds(env, url);
+      if (path === "/api/ads/events" && request.method === "POST") return await adEvents(request, env);
+      const im = path.match(/^\/ads\/img\/(\d+)$/);
+      if (im && get) return await adImage(env, Number(im[1]));
 
       let m = path.match(/^\/api\/c\/(\d{3,9})$/);
       if (m && get) {

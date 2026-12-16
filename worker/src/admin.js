@@ -1,4 +1,5 @@
-import { SEC, bad, json, html, hashIp, bump, validateUrl, randomCode } from "./lib.js";
+import { SEC, bad, json, html, hashIp, bump, validateUrl, randomCode, log } from "./lib.js";
+import { adsAdmin } from "./ads.js";
 import PANEL from "./panel.html";
 
 const enc = new TextEncoder();
@@ -71,12 +72,6 @@ async function readSession(env, request) {
 
 function cookie(value, maxAge, url) {
   return "da_session=" + value + "; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=" + maxAge + (url.protocol === "https:" ? "; Secure" : "");
-}
-
-async function log(env, user, action, detail = "") {
-  await env.DB.prepare("INSERT INTO activity (at, user, action, detail) VALUES (?, ?, ?, ?)")
-    .bind(Date.now(), user, action, String(detail).slice(0, 300))
-    .run();
 }
 
 function parseExpiry(v) {
@@ -407,6 +402,9 @@ export async function handleAdmin(request, env, url) {
     await log(env, user, "Cambió su contraseña");
     return json({ ok: true });
   }
+
+  const adsRes = await adsAdmin(route, method, request, env, user);
+  if (adsRes) return adsRes;
 
   if (route === "activity" && method === "GET") {
     const r = await env.DB.prepare("SELECT at, user, action, detail FROM activity ORDER BY id DESC LIMIT 200").all();
