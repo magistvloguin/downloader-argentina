@@ -80,6 +80,9 @@ const SCHEMA = [
   `INSERT OR IGNORE INTO ad_spaces (key, name, enabled, fallback) VALUES ('tv_banner', 'ADS TV BANNER', 1, 1)`,
   `INSERT OR IGNORE INTO ad_spaces (key, name, enabled, fallback) VALUES ('categorias', 'ADS CATEGORÍAS', 1, 0)`,
   `INSERT OR IGNORE INTO ad_spaces (key, name, enabled, fallback) VALUES ('destacado', 'ADS CONTENIDO DESTACADO', 1, 0)`,
+  `INSERT OR IGNORE INTO ad_spaces (key, name, enabled, fallback) VALUES ('web_top', 'ADS WEB BANNER SUPERIOR', 1, 0)`,
+  `INSERT OR IGNORE INTO ad_spaces (key, name, enabled, fallback) VALUES ('web_result', 'ADS WEB RESULTADO', 1, 0)`,
+  `INSERT OR IGNORE INTO ad_spaces (key, name, enabled, fallback) VALUES ('web_bottom', 'ADS WEB BANNER INFERIOR', 1, 0)`,
   `CREATE TABLE IF NOT EXISTS reports (
      id INTEGER PRIMARY KEY AUTOINCREMENT,
      code TEXT NOT NULL,

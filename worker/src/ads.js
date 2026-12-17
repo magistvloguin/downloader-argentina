@@ -1,6 +1,7 @@
 import { SEC, bad, json, bump, hashIp, validateUrl, log } from "./lib.js";
 
-export const SPACES = ["home_banner", "home_block", "mobile_banner", "tv_banner", "categorias", "destacado"];
+export const SPACES = ["home_banner", "home_block", "mobile_banner", "tv_banner", "categorias", "destacado", "web_top", "web_result", "web_bottom"];
+const WEB_SPACES = ["web_top", "web_result", "web_bottom"];
 const MAX_IMG = 400 * 1024;
 const DEVICES = ["all", "tv", "mobile"];
 
@@ -19,6 +20,7 @@ export async function publicAds(env, url) {
     .all();
   const out = {};
   for (const s of spaces.results) {
+    if (WEB_SPACES.includes(s.key)) continue;
     out[s.key] = {
       enabled: s.enabled === 1,
       fallback: s.fallback === 1,
@@ -74,6 +76,43 @@ export async function adEvents(request, env) {
   }
   if (stmts.length) await env.DB.batch(stmts);
   return json({ ok: true });
+}
+
+// Anuncios de la página web del acortador (no dependen del tipo de dispositivo).
+export async function webAds(env) {
+  const now = Date.now();
+  try {
+    const spaces = await env.DB.prepare("SELECT * FROM ad_spaces WHERE key LIKE 'web_%'").all();
+    const ads = await env.DB.prepare(
+      "SELECT id, space, title, description, url, image_id, priority FROM ads " +
+        "WHERE space LIKE 'web_%' AND active = 1 AND (starts_at IS NULL OR starts_at <= ?) AND (ends_at IS NULL OR ends_at >= ?) " +
+        "ORDER BY priority DESC, id DESC"
+    )
+      .bind(now, now)
+      .all();
+    const out = {};
+    for (const s of spaces.results) {
+      out[s.key] = { enabled: s.enabled === 1, fallback: s.fallback === 1, fbTitle: s.fb_title, fbText: s.fb_text, ads: [] };
+    }
+    for (const a of ads.results) {
+      const sp = out[a.space];
+      if (!sp || !sp.enabled) continue;
+      sp.ads.push({ id: a.id, title: a.title, description: a.description, url: a.url, image: a.image_id ? "/ads/img/" + a.image_id : "", priority: a.priority });
+    }
+    return out;
+  } catch (e) {
+    return {};
+  }
+}
+
+// Clic en un anuncio de la web: se cuenta y se redirige al destino guardado.
+export async function adGo(env, ctx, id) {
+  const now = Date.now();
+  const row = await env.DB.prepare("SELECT url, active, starts_at, ends_at FROM ads WHERE id = ?").bind(id).first();
+  const ok = row && row.url && row.active === 1 && (!row.starts_at || row.starts_at <= now) && (!row.ends_at || row.ends_at >= now);
+  if (!ok) return new Response("Anuncio no disponible", { status: 404, headers: SEC });
+  ctx.waitUntil(env.DB.prepare("UPDATE ads SET clicks = clicks + 1 WHERE id = ?").bind(id).run());
+  return new Response(null, { status: 302, headers: { location: row.url, "cache-control": "no-store", "referrer-policy": "no-referrer", ...SEC } });
 }
 
 // ---------- parte del panel ----------

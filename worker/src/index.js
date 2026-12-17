@@ -1,6 +1,6 @@
 import { homePage, infoPage, messagePage, termsPage } from "./pages.js";
 import { handleAdmin } from "./admin.js";
-import { publicAds, adImage, adEvents } from "./ads.js";
+import { publicAds, adImage, adEvents, webAds, adGo } from "./ads.js";
 import qrcode from "qrcode-generator";
 import {
   SEC, bad, json, html, ensureSchema, hashIp, bump, verifyTurnstile, validateUrl, randomCode,
@@ -83,7 +83,7 @@ export default {
       const path = url.pathname;
       const get = request.method === "GET" || request.method === "HEAD";
 
-      if (path === "/" && get) return html(homePage(env));
+      if (path === "/" && get) return html(homePage(env, await webAds(env)));
       if (path === "/terminos" && get) return html(termsPage());
       if (path === "/admin" || path.startsWith("/admin/")) return await handleAdmin(request, env, url);
 
@@ -104,6 +104,8 @@ export default {
       if (path === "/api/ads/events" && request.method === "POST") return await adEvents(request, env);
       const im = path.match(/^\/ads\/img\/(\d+)$/);
       if (im && get) return await adImage(env, Number(im[1]));
+      const go = path.match(/^\/ads\/go\/(\d+)$/);
+      if (go && get) return await adGo(env, ctx, Number(go[1]));
 
       let m = path.match(/^\/api\/c\/(\d{3,9})$/);
       if (m && get) {
@@ -117,7 +119,7 @@ export default {
       if (m && get) {
         const row = await getValid(env, m[1]);
         if (!row) return html(messagePage("Código no disponible", "Este código no existe, venció o fue desactivado."), 404);
-        if (m[2]) return html(infoPage(row, url.origin));
+        if (m[2]) return html(infoPage(row, url.origin, await webAds(env)));
         countHit(env, ctx, row.code);
         return new Response(null, { status: 302, headers: { location: row.url, "cache-control": "no-store", ...SEC } });
       }

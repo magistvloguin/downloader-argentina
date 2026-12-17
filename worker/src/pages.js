@@ -9,7 +9,33 @@ const esc = (s) =>
 const SUN =
   '<svg width="48" height="48" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="80" fill="none" stroke="#F6B40E" stroke-width="22" stroke-dasharray="1 1" pathLength="48"/><circle cx="100" cy="100" r="58" fill="#F6B40E"/><path d="M100 72v36M84 94l16 16 16-16M82 128h36" fill="none" stroke="#0B3C6E" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
+function adHtml(space, extra) {
+  if (!space || !space.enabled) return "";
+  const top = space.ads.length ? Math.max(...space.ads.map((a) => a.priority)) : 0;
+  const tier = space.ads.filter((a) => a.priority === top);
+  if (tier.length) {
+    const a = tier[Math.floor(Math.random() * tier.length)];
+    const body = a.image
+      ? `<img src="${esc(a.image)}" alt="${esc(a.title || "Publicidad")}">`
+      : `<span class="adt"><b>${esc(a.title)}</b>${a.description ? "<br>" + esc(a.description) : ""}</span>`;
+    const inner = a.url
+      ? `<a class="ad" href="/ads/go/${a.id}" target="_blank" rel="sponsored nofollow noopener">${body}</a>`
+      : `<div class="ad">${body}</div>`;
+    return `<div class="adslot ${extra || ""}" data-ad="${a.id}"><span class="adl">Publicidad</span>${inner}</div>`;
+  }
+  if (space.fallback) {
+    return `<div class="adslot ${extra || ""}"><span class="adl">Publicidad</span><div class="ad fb"><b>${esc(space.fbTitle || "Espacio publicitario")}</b><br>${esc(space.fbText || "Tu publicidad acá")}</div></div>`;
+  }
+  return "";
+}
+
 const CSS = `
+.adslot{display:flex;flex-direction:column;gap:4px}
+.adl{font-size:12px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.ad{display:block;border-radius:16px;overflow:hidden;background:var(--panel);color:#fff;text-decoration:none;text-align:center}
+.ad img{display:block;width:100%;max-height:170px;object-fit:cover}
+.ad .adt,.ad.fb{display:block;padding:16px}
+.ad.fb{border:2px dashed var(--line);color:var(--muted)}
 :root{--navy:#0A2540;--panel:#12355C;--field:#0F2D4D;--line:#3D6A99;--cel:#74ACDF;--gold:#F6B40E;--ink:#0B3C6E;--muted:#C9DCEE}
 *{box-sizing:border-box}
 body{margin:0;background:var(--navy);color:#fff;font-family:Montserrat,"Segoe UI",Arial,sans-serif;line-height:1.5}
@@ -44,14 +70,17 @@ summary{cursor:pointer;font-weight:800}
 details .card{padding:14px 0 0;background:none}
 `;
 
-function shell(title, inner, extraHead = "") {
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>${esc(title)}</title><style>${CSS}</style>${extraHead}</head><body><div class="wrap"><div class="brand">${SUN}<div>DOWNLOADER <span>ARGENTINA</span> <small>· Acortador de enlaces</small></div></div>${inner}<p class="small"><a href="/">Inicio</a> · <a href="/terminos">Términos de uso</a> · <a href="/#denunciar">Denunciar un enlace</a></p></div></body></html>`;
+function shell(title, inner, extraHead = "", adTop = "", adBottom = "") {
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>${esc(title)}</title><style>${CSS}</style>${extraHead}</head><body><div class="wrap"><div class="brand">${SUN}<div>DOWNLOADER <span>ARGENTINA</span> <small>· Acortador de enlaces</small></div></div>${adTop}${inner}${adBottom}<p class="small"><a href="/">Inicio</a> · <a href="/terminos">Términos de uso</a> · <a href="/#denunciar">Denunciar un enlace</a></p></div></body></html>`;
 }
 
-export function homePage(env) {
+export function homePage(env, ads = {}) {
   const key = env.TURNSTILE_SITEKEY || "";
   const head = key ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>' : "";
   const widget = key ? `<div class="cf-turnstile" data-sitekey="${esc(key)}" data-theme="dark"></div>` : "";
+  const adTop = adHtml(ads.web_top, "");
+  const adBottom = adHtml(ads.web_bottom, "");
+  const adRes = adHtml(ads.web_result, "");
   const inner = `
 <h1>Acortá cualquier enlace para Downloader Argentina</h1>
 <p>Pegá una dirección larga y recibí un código numérico corto. Escribilo en el campo de la app Downloader Argentina y se abre el enlace en tu TV, sin tipear direcciones largas con el control remoto.</p>
@@ -67,6 +96,7 @@ export function homePage(env) {
   <div id="c2" class="box"><div><span class="l">Dirección corta</span><span class="v"></span></div><button type="button" class="alt">Copiar</button></div>
   <div id="c3" class="box"><div><span class="l">Dirección de destino</span><span class="v"></span></div><button type="button" class="alt">Copiar</button></div>
   <p class="small">Escribí el código <b id="how1"></b> en la app Downloader Argentina para abrir el enlace. Escribí <b id="how2"></b> en cualquier navegador para abrirlo.</p>
+  ${adRes}
 </div>
 <p class="small">Todas las direcciones enviadas son públicas. No se permiten enlaces ilegales, engañosos ni peligrosos, y pueden ser desactivados. Al usar este servicio aceptás los <a href="/terminos">términos de uso</a>.</p>
 <details id="denunciar">
@@ -82,6 +112,18 @@ export function homePage(env) {
 </details>
 <script>
 (function () {
+  function beacon(el) {
+    if (!el || navigator.webdriver) return;
+    var id = Number(el.getAttribute('data-ad'));
+    if (!id) return;
+    try {
+      fetch('/api/ads/events', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events: [{ id: id, i: 1, c: 0 }] }), keepalive: true });
+    } catch (x) {}
+  }
+  window.addEventListener('load', function () {
+    var els = document.querySelectorAll('.adslot[data-ad]');
+    for (var i = 0; i < els.length; i++) { if (!els[i].closest('#res')) beacon(els[i]); }
+  });
   var f = document.getElementById('f');
   var input = document.getElementById('u');
   var go = document.getElementById('go');
@@ -127,6 +169,7 @@ export function homePage(env) {
         document.getElementById('how1').textContent = j.code;
         document.getElementById('how2').textContent = j.short;
         res.hidden = false;
+        beacon(res.querySelector('[data-ad]'));
       })
       .catch(function () { go.disabled = false; say(msg, 'No hay conexión. Probá de nuevo.', true); });
   });
@@ -146,16 +189,17 @@ export function homePage(env) {
   if (location.hash === '#denunciar') { document.getElementById('denunciar').open = true; }
 })();
 </script>`;
-  return shell("Downloader Argentina · Acortador de enlaces", inner, head);
+  return shell("Downloader Argentina · Acortador de enlaces", inner, head, adTop, adBottom);
 }
 
-export function infoPage(row, origin) {
+export function infoPage(row, origin, ads = {}) {
   const inner = `
 <h1>Código ${esc(row.code)}</h1>
 <div class="box"><div><span class="l">Dirección corta</span><span class="v">${esc(origin + "/" + row.code)}</span></div></div>
 <div class="box"><div><span class="l">Dirección de destino</span><span class="v">${esc(row.url)}</span></div></div>
 <p class="small">Revisá bien el destino antes de abrirlo. Si algo te parece sospechoso, <a href="/#denunciar">denunciá este enlace</a>.</p>`;
-  return shell("Código " + row.code, inner);
+  const beaconJs = '<script>window.addEventListener("load",function(){var e=document.querySelectorAll(".adslot[data-ad]");for(var i=0;i<e.length;i++){var id=Number(e[i].getAttribute("data-ad"));if(id&&!navigator.webdriver){try{fetch("/api/ads/events",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({events:[{id:id,i:1,c:0}]}),keepalive:true});}catch(x){}}}});</script>';
+  return shell("Código " + row.code, inner + beaconJs, "", adHtml(ads.web_top, ""), adHtml(ads.web_bottom, ""));
 }
 
 export function messagePage(title, text) {
